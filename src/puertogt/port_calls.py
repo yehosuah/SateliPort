@@ -37,14 +37,10 @@ class PublishedRow(Contract):
     vessel_type: Label | None = None
 
 
-class Snapshot(Contract):
-    schema_version: Literal["empornac-situacion-v1"]
+class CaptureWindow(Contract):
     observed_at: datetime
-    status: Status
     start_date: date
     end_date: date
-    reported_count: int = Field(strict=True, ge=0)
-    rows: list[PublishedRow]
 
     @field_validator("observed_at", mode="before")
     @classmethod
@@ -54,9 +50,20 @@ class Snapshot(Contract):
         return as_utc(datetime.fromisoformat(value))
 
     @model_validator(mode="after")
-    def validate_scope(self):
+    def validate_window(self):
         if self.end_date < self.start_date:
             raise ValueError("The portal date window is reversed")
+        return self
+
+
+class Snapshot(CaptureWindow):
+    schema_version: Literal["empornac-situacion-v1"]
+    status: Status
+    reported_count: int = Field(strict=True, ge=0)
+    rows: list[PublishedRow]
+
+    @model_validator(mode="after")
+    def validate_count(self):
         if len(self.rows) > self.reported_count:
             raise ValueError("Captured rows exceed the count reported by the portal")
         return self
@@ -121,7 +128,7 @@ def history(
     since: datetime | None = None,
     as_of: datetime | None = None,
 ) -> dict:
-    vessel_key, voyage_key = _lookup_key(vessel), _lookup_key(voyage)
+    vessel_key, voyage_key = lookup_key(vessel), lookup_key(voyage)
     if not vessel_key or not voyage_key:
         raise ValueError("Supply both a vessel name and a voyage number")
     lower = utc_text(since) if since is not None else None
@@ -145,7 +152,7 @@ def history(
             if utc_text(snapshot.observed_at) != observed_at:
                 raise ValueError("Stored observation time differs from the archived snapshot")
             for row in snapshot.rows:
-                if _lookup_key(row.vessel) == vessel_key and _lookup_key(row.voyage) == voyage_key:
+                if lookup_key(row.vessel) == vessel_key and lookup_key(row.voyage) == voyage_key:
                     observations.append(
                         {
                             **snapshot.receipt(digest),
@@ -163,5 +170,5 @@ def history(
     }
 
 
-def _lookup_key(value: str | None) -> str:
+def lookup_key(value: str | None) -> str:
     return " ".join((value or "").split()).casefold()
