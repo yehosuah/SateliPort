@@ -512,6 +512,25 @@ def create_app(
         report.pop("exceptions")
         return report
 
+    @app.get("/v1/satellite-evidence")
+    def satellite_evidence(
+        zone_id: Literal["stc_fondeo", "stc_muelles"],
+        start: datetime,
+        end: datetime,
+        min_observable_fraction: Annotated[float, Query(gt=0, le=1)] = 0.9,
+    ):
+        from puertogt.satellite_evidence import evidence_for_window
+
+        try:
+            start, end = as_utc(start), as_utc(end)
+            if start >= end:
+                raise ValueError("start must precede end")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return evidence_for_window(
+            store, zone_id=zone_id, start=start, end=end, minimum=min_observable_fraction,
+        )
+
     @app.get("/v1/coverage/passes")
     def pass_coverage(
         port_id: str | None = None,

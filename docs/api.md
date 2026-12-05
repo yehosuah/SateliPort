@@ -19,6 +19,7 @@ La API sirve resultados del catálogo local. No inicia descargas, inferencia, en
 | `GET /v1/assets/{asset_id}?metadata=true` | Metadatos y enlace del activo, sin ruta local del archivo. |
 | `GET /v1/coverage` | Conciliación entre catálogo y procesamiento, por periodo y ámbito. |
 | `GET /v1/coverage/passes` | Pasadas únicas, área observable e intervalos reales por puerto, zona y sensor. |
+| `GET /v1/satellite-evidence` | Mejor recorte verificable de fondeo o muelles de Santo Tomás en una ventana histórica. |
 | `GET /v1/reviews/{entity_type}/{entity_id}` | Historial ordenado de revisiones de una entidad. |
 | `GET /v1/review-queue` | Cola TRAIN congelada con campos seguros, sin predicciones ni revisiones anteriores. |
 | `GET /v1/review-queue/observations/{observation_id}` | Evidencia cruda y zona proyectada en coordenadas normalizadas del preview. |
@@ -37,6 +38,8 @@ Una pasada suficiente para el puerto debe superar la fracción pedida en **cada 
 La consulta usa uniones de máscaras previamente calculadas y verificadas en `data/coverage/pass-unions-v1.json` cuando coinciden geometría, observaciones, receta y activos registrados. Una revisión que rechace o marque no observable una fuente invalida su uso. Sin una unión vigente, usa el máximo individual como cota conservadora; `conservative_sufficiently_observed_passes` conserva esa comparación. La API no lee rasters ni inicia procesamiento para regenerar el archivo. [Método y comando](coverage.md).
 
 Los intervalos son diferencias entre capturas útiles reales, no pronósticos. Los intervalos entre días UTC distintos y los huecos inicial/final del periodo se entregan por separado. Menos de dos capturas produce intervalo nulo. El porcentaje de área y las métricas de frecuencia no evalúan precisión de detección.
+
+`/v1/satellite-evidence` requiere `zone_id` (`stc_fondeo` o `stc_muelles`), `start` y `end` con zona horaria. Devuelve el recorte verificable de mayor fracción observable. Usa la captura más reciente en caso de empate y considera cada recorte por separado. `min_observable_fraction` es 0,90 por defecto. `below_threshold` conserva el recorte parcial y su procedencia. `no_observations` indica que no hay observaciones admitidas en el catálogo filtrado. `no_usable_scene` indica que existen observaciones pero ninguna ofrece un recorte observable y verificable. En ambos estados la escena es nula. La ventana se aplica a la captura. La publicación y el procesamiento se reportan por separado.
 
 Observaciones, detecciones, cambios y trabajos aceptan `limit` entre 1 y 500, y `cursor`. Repite los mismos filtros al seguir `next_cursor`; cambiar filtros con un cursor anterior produce 422. El orden es ascendente por fecha y un identificador estable. La última página devuelve `next_cursor: null`. Modelos, puertos, cobertura e historial no usan este cursor.
 
