@@ -19,5 +19,5 @@ jobs:
       - run: uv sync --frozen --no-editable --python 3.11
       - run: uv run --no-sync ruff check src tests scripts
       - run: uv run --no-sync pytest -q
-      - run: node --test tests/*.test.cjs
+      - run: node --test tests/*.test.cjs tests/*.test.mjs
       - run: uv build

@@ -79,6 +79,16 @@ function start() {
   const submit = form.querySelector("button");
   const result = $("result");
   const feedback = $("feedback");
+  const linked = new URLSearchParams(location.search);
+  if (linked.get("buque") && linked.get("viaje")) {
+    $("vessel").value = linked.get("buque");
+    $("voyage").value = linked.get("viaje");
+    const selected = new URLSearchParams({
+      buque: linked.get("buque"), viaje: linked.get("viaje"), vista: "investigacion",
+    });
+    const back = document.querySelector('nav a[href="/escalas"]');
+    if (back) back.href = "/escalas?" + selected;
+  }
 
   function showFeedback(message) {
     feedback.textContent = message;

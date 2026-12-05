@@ -73,6 +73,9 @@ tbody tr:hover, tbody tr:has([aria-pressed="true"]) { background: #eef7f5; }
 .detail-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .detail-title-row a { white-space: nowrap; font-size: 12px; }
 .detail-head p { margin-top: 6px; }
+.case-tools { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 3px; }
+.case-tools a { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-weight: 650; }
+.case-tools a:hover { background: #eef7f5; }
 .detail-head h2 { overflow-wrap: anywhere; }
 #detail-content { padding: 9px 20px 20px; }
 h3 { font-size: 15px; margin: 14px 0 8px; }
@@ -115,7 +118,7 @@ footer { padding: 17px 0 30px; color: var(--muted); font-size: 12px; display: fl
 @media (max-width: 540px) {
   main { width: calc(100% - 24px); }
   .top { padding: 0 12px; min-height: 55px; }
-  .top nav { gap: 12px; font-size: 13px; }
+  .top nav { gap: 9px; font-size: 12px; justify-content: flex-end; flex-wrap: wrap; }
   .intro { flex-wrap: wrap; padding: 22px 0 16px; }
   .overview { gap: 5px; }
   .overview-card { padding: 7px; }

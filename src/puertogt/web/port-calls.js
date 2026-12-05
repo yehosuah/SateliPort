@@ -201,7 +201,7 @@ function renderAttention() {
   target.append(queue);
 }
 
-function renderClosure(closure, target) {
+function renderClosure(closure, row, target) {
   target.append(node("h3", "Detalle histórico de EMPORNAC"));
   if (closure?.status !== "linked") {
     target.append(node("p", closureMessages[closure?.status] ||
@@ -255,11 +255,29 @@ function renderClosure(closure, target) {
     upper.setUTCDate(upper.getUTCDate() + 2);
     const scope = new URLSearchParams({
       port_id: closure.port_id, start: closure.touch.arrival_date, end: upper.toISOString().slice(0, 10),
+      evidence_zone_id: "stc_muelles", evidence_start: closure.touch.arrival_date + "T00:00",
+      evidence_end: upper.toISOString().slice(0, 10) + "T00:00",
+      buque: row.vessel, viaje: row.voyage,
     });
     const satellite = node("a", "Buscar capturas satelitales del periodo →", "source evidence-link");
     satellite.href = "/satelite?" + scope;
     target.append(satellite);
   }
+}
+
+function renderTools(row, departed, target) {
+  const params = new URLSearchParams({ buque: row.vessel, viaje: row.voyage });
+  const tools = node("nav", undefined, "case-tools");
+  tools.setAttribute("aria-label", "Herramientas de la escala");
+  const compare = node("a", "Comparar cortes");
+  compare.href = "/comparar-escalas/?" + params;
+  tools.append(compare);
+  if (departed) {
+    const receive = node("a", "Preparar recepción");
+    receive.href = "/recepcion.html?" + params;
+    tools.append(receive);
+  }
+  target.append(tools);
 }
 
 function renderCase(row, observations, panel) {
@@ -359,10 +377,10 @@ async function selectCall(row, scrollToDetail = false) {
     const trace = await getJSON("/v1/port-calls/trace?" + params);
     if (request !== detailRequest) return;
     target.replaceChildren();
+    const departed = trace.observations.some((item) => item.status === "zarpado");
+    renderTools(row, departed, target);
     renderHistory(trace.observations, target);
-    if (trace.observations.some((item) => item.status === "zarpado")) {
-      renderClosure(trace.closure, target);
-    }
+    if (departed) renderClosure(trace.closure, row, target);
     const casePanel = node("div", undefined, "case-panel");
     casePanel.id = "case-actions";
     renderCase(row, trace.observations, casePanel);

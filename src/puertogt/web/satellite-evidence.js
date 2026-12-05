@@ -68,7 +68,9 @@
       "La identificación del buque, su atraque y los tiempos de la escala requieren corroboración. " +
       "Las propuestas del visor son experimentales.", "system-note");
     const link = element("a", "Abrir observación en el visor →");
-    link.href = "/?observation=" + encodeURIComponent(scene.observation_id) + "#workspace";
+    const selected = new URLSearchParams(location.search);
+    selected.set("observation", scene.observation_id);
+    link.href = "/satelite?" + selected + "#workspace";
     details.append(metadata, interpretation, link);
     const card = element("div", "", "satellite-result");
     card.append(figure, details);
