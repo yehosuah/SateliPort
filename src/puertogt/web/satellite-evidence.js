@@ -4,6 +4,7 @@
   const status = document.querySelector("#satellite-evidence-status");
   const result = document.querySelector("#satellite-evidence-result");
   const fieldset = form.querySelector("fieldset");
+  const sourceTimes = new Map();
   const percent = new Intl.NumberFormat("es-GT", { style: "percent", maximumFractionDigits: 1 });
   const utc = new Intl.DateTimeFormat("es-GT", {
     dateStyle: "medium", timeStyle: "medium", timeZone: "UTC", hourCycle: "h23",
@@ -22,6 +23,11 @@
 
   function formatDate(value) {
     return value ? utc.format(new Date(value)) + " UTC" : "Sin registro";
+  }
+
+  function comparableTime(value) {
+    const [clock, fraction = ""] = value.split(".");
+    return (clock.length === 16 ? clock + ":00" : clock) + "." + fraction.padEnd(6, "0");
   }
 
   function showEvidence(data) {
@@ -80,8 +86,11 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const values = new URLSearchParams(new FormData(form));
+    for (const [field, source] of sourceTimes) {
+      if (values.get(field) === source.displayed) values.set(field, source.exact);
+    }
     result.replaceChildren();
-    if (values.get("start") >= values.get("end")) {
+    if (comparableTime(values.get("start")) >= comparableTime(values.get("end"))) {
       status.textContent = "El inicio debe ser anterior al fin de la ventana.";
       return;
     }
@@ -117,7 +126,15 @@
     panel.open = true;
     for (const field of ["zone_id", "start", "end", "min_observable_fraction"]) {
       const value = saved.get("evidence_" + field);
-      if (value !== null) form.elements.namedItem(field).value = value;
+      if (value === null) continue;
+      const control = form.elements.namedItem(field);
+      if (control.type === "datetime-local") {
+        // The browser control only accepts milliseconds. Keep the source precision for the query.
+        control.value = value.replace(/(\.\d{3})\d+$/, "$1");
+        if (control.value) sourceTimes.set(field, { displayed: control.value, exact: value });
+      } else {
+        control.value = value;
+      }
     }
     if (form.checkValidity()) form.requestSubmit();
   }

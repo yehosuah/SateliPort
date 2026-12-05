@@ -637,6 +637,7 @@ def create_app(
             {"vessel": case.vessel, "voyage": case.voyage}
             for case in (advisories or {}).values()
         ]
+        result["satellite_advisories_unavailable"] = advisories is None
         return result
 
     def require_local_case_access(request: Request):

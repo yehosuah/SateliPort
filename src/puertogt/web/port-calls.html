@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <title>Escalas en Santo Tomás · SateliPort</title>
   <link rel="stylesheet" href="/port-calls.css">
-  <script src="/port-calls.js" defer></script>
+  <script type="module" src="/port-calls.js"></script>
 </head>
 <body>
   <a class="skip" href="#principal">Ir a las escalas</a>
@@ -34,7 +34,7 @@
         <span>Operación publicada</span><strong id="operations-count">—</strong><small>Programación y estados de atención</small>
       </button>
       <button type="button" class="overview-card" id="view-investigation" aria-pressed="false">
-        <span>Investigar escalas</span><strong id="departure-count">—</strong><small>Zarpes publicados y avisos de navieras</small>
+        <span>Investigar escalas</span><strong id="departure-count">—</strong><small id="investigation-sources">Zarpes publicados y avisos de navieras</small>
       </button>
       <button type="button" class="overview-card" id="view-cases" aria-pressed="false">
         <span>Casos en seguimiento</span><strong id="case-count">—</strong><small>Decisiones y pendientes del archivo local</small>

@@ -1,3 +1,5 @@
+import { isContainerVessel } from "./port-call-types.mjs";
+
 const consultationClock = new Intl.DateTimeFormat("es-GT", {
   dateStyle: "medium", timeStyle: "short", timeZone: "America/Guatemala",
 });
@@ -13,10 +15,6 @@ function duration(minutes) {
 
 function dayAndClock(date, clock) {
   return date && clock ? `${date.split("-").reverse().join("/")} · ${clock}` : "No disponible";
-}
-
-function isContainerVessel(row) {
-  return ["PORTACONTENEDOR", "PORTACONTENEDORES"].includes(row.vessel_type?.trim().toUpperCase());
 }
 
 export function containerDepartures(board) {
@@ -116,6 +114,12 @@ function init() {
   const linkedVessel = params.get("buque")?.trim();
   const linkedVoyage = params.get("viaje")?.trim();
   const linkedView = params.get("vista");
+  if (linkedVessel && linkedVoyage) {
+    const origin = new URLSearchParams({
+      buque: linkedVessel, viaje: linkedVoyage, vista: linkedView || "investigacion",
+    });
+    returnLink.href = `/escalas?${origin}`;
+  }
   let request;
   let current;
 
@@ -124,9 +128,9 @@ function init() {
     current = null;
     panel.hidden = true;
     copyStatus.textContent = "";
-    returnLink.href = "/escalas";
     message.hidden = false;
     if (!picker.value) {
+      returnLink.href = "/escalas";
       history.replaceState(null, "", location.pathname);
       message.textContent = "Selecciona un viaje para consultar su ficha.";
       return;
@@ -134,6 +138,11 @@ function init() {
     message.textContent = "Consultando el detalle del viaje…";
     const [vessel, voyage] = JSON.parse(picker.value);
     const query = new URLSearchParams({ vessel, voyage });
+    const call = new URLSearchParams({ buque: vessel, viaje: voyage });
+    const requestedView = vessel === linkedVessel && voyage === linkedVoyage ? linkedView : null;
+    const back = new URLSearchParams(call);
+    back.set("vista", requestedView || "investigacion");
+    returnLink.href = `/escalas?${back}`;
     const pending = new AbortController();
     request = pending;
     try {
@@ -164,12 +173,12 @@ function init() {
         `${statuses[status]} en tablero · ${boardTime || "sin hora mostrada"} · consultado ${observed} (Guatemala)`;
       element("clock-note").textContent = current.clockNote;
       element("clock-note").hidden = !current.clockNote;
-      const callParams = new URLSearchParams({ buque: current.vessel, viaje: current.voyage });
-      const openedFromDesk = vessel === linkedVessel && voyage === linkedVoyage && linkedView;
-      if (openedFromDesk) callParams.set("vista", linkedView);
-      history.replaceState(null, "", `${location.pathname}?${callParams}`);
-      if (!openedFromDesk) callParams.set("vista", status === "zarpado" ? "investigacion" : "operacion");
-      returnLink.href = `/escalas?${callParams}`;
+      call.set("buque", current.vessel);
+      call.set("viaje", current.voyage);
+      if (requestedView) call.set("vista", requestedView);
+      history.replaceState(null, "", `${location.pathname}?${call}`);
+      call.set("vista", requestedView || (status === "zarpado" ? "investigacion" : "operacion"));
+      returnLink.href = `/escalas?${call}`;
       message.hidden = true;
       panel.hidden = false;
     } catch {

@@ -131,6 +131,7 @@ def test_public_advisory_opens_a_fiche_without_inventing_port_observations(tmp_p
     result = client.get("/v1/port-calls").json()
     assert result["lists"] == []
     assert result["satellite_cases"] == [{"vessel": "Buque de prueba", "voyage": "X2"}]
+    assert result["satellite_advisories_unavailable"] is False
     params = {"vessel": " BUQUE de prueba ", "voyage": "x2"}
     response = client.get("/v1/port-calls/trace", params=params)
     assert response.status_code == 200
@@ -150,7 +151,9 @@ def test_public_advisory_opens_a_fiche_without_inventing_port_observations(tmp_p
 
     make_snapshot(tmp_path)
     path.write_text(json.dumps([advisory, advisory]))
-    assert client.get("/v1/port-calls").json()["satellite_cases"] == []
+    degraded = client.get("/v1/port-calls").json()
+    assert degraded["satellite_cases"] == []
+    assert degraded["satellite_advisories_unavailable"] is True
     archived = client.get(
         "/v1/port-calls/trace", params={"vessel": "Buque sintético", "voyage": "V1"}
     ).json()

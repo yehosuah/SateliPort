@@ -1,4 +1,4 @@
-"use strict";
+import { isContainerVessel } from "./port-call-types.mjs";
 
 const statuses = {
   atracado: "Atracado", fondeo_interno: "Fondeo interno", fondeo_externo: "Fondeo externo",
@@ -31,6 +31,7 @@ const urlParams = new URLSearchParams(location.search);
 let mode = Object.keys(modes).find((name) => modes[name] === urlParams.get("vista")) || "operations";
 let sourceLists = [];
 let satelliteCases = [];
+let satelliteAdvisoriesUnavailable = false;
 let signals = [];
 let selected = null;
 let detailRequest = 0;
@@ -109,8 +110,14 @@ function renderBoard() {
   const saved = Object.values(cases);
   $("operations-count").textContent = sourceLists.some((list) => list.status !== "zarpado")
     ? operations.length : "—";
-  $("departure-count").textContent = satelliteCases.length || sourceLists.some((list) => list.status === "zarpado")
-    ? investigations.length : "—";
+  if (satelliteAdvisoriesUnavailable) {
+    $("departure-count").textContent = investigations.length ? investigations.length + "+" : "—";
+    $("investigation-sources").textContent = "Avisos de navieras no disponibles";
+  } else {
+    $("departure-count").textContent = satelliteCases.length || sourceLists.some((list) => list.status === "zarpado")
+      ? investigations.length : "—";
+    $("investigation-sources").textContent = "Zarpes publicados y avisos de navieras";
+  }
   $("case-count").textContent = casesAvailable
     ? saved.filter((entry) => entry.state !== "revisado").length : "—";
   Object.keys(modes).forEach((name) => {
@@ -281,11 +288,10 @@ function renderSatelliteEvidence(trace, row, target) {
     source.rel = "noreferrer";
     section.append(source, node("p", evidence.time_basis, "subtle"));
     for (const window of evidence.windows) {
-      const start = new Date(window.start).toISOString();
-      const end = new Date(window.end).toISOString();
+      const { start, end } = window;
       // The observation list uses whole UTC days. The evidence query keeps the exact bounds.
       const endDay = new Date(end);
-      if (!end.endsWith("T00:00:00.000Z")) endDay.setUTCDate(endDay.getUTCDate() + 1);
+      if (!end.endsWith("T00:00:00.000000Z")) endDay.setUTCDate(endDay.getUTCDate() + 1);
       const scope = callParams(row);
       scope.set("port_id", "stc");
       scope.set("start", start.slice(0, 10));
@@ -302,7 +308,7 @@ function renderSatelliteEvidence(trace, row, target) {
   target.append(section);
 }
 
-function renderTools(row, departed, target) {
+function renderTools(row, canPrepareReception, target) {
   const params = callParams(row);
   const tools = node("nav", undefined, "case-tools");
   tools.setAttribute("aria-label", "Herramientas de la escala");
@@ -310,7 +316,7 @@ function renderTools(row, departed, target) {
   compare.href = "/comparar-escalas/?" + params;
   compare.dataset.fromDesk = "";
   tools.append(compare);
-  if (departed) {
+  if (canPrepareReception) {
     const receive = node("a", "Preparar recepción");
     receive.href = "/recepcion.html?" + params;
     receive.dataset.fromDesk = "";
@@ -417,7 +423,7 @@ async function selectCall(row, scrollToDetail = false) {
     if (request !== detailRequest) return;
     target.replaceChildren();
     const departed = trace.observations.some((item) => item.status === "zarpado");
-    renderTools(row, departed, target);
+    renderTools(row, departed && trace.observations.some(isContainerVessel), target);
     renderHistory(trace.observations, target);
     if (departed) renderClosure(trace.closure, target);
     renderSatelliteEvidence(trace, row, target);
@@ -441,6 +447,7 @@ async function reload() {
     if (caseResult) setCases(caseResult);
     sourceLists = result.lists;
     satelliteCases = result.satellite_cases;
+    satelliteAdvisoriesUnavailable = result.satellite_advisories_unavailable;
     signals = result.attention === undefined ? [] : result.attention;
     loadFailed = false;
     $("freshness").textContent = result.last_observed_at ?
