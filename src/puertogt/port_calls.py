@@ -135,9 +135,56 @@ def history(
     upper = utc_text(as_of) if as_of is not None else None
     if lower is not None and upper is not None and lower > upper:
         raise ValueError("History start must be at or before the cutoff")
+    observations = []
+    for snapshot, digest in _snapshots(path, lower, upper):
+        for row in snapshot.rows:
+            if lookup_key(row.vessel) == vessel_key and lookup_key(row.voyage) == voyage_key:
+                observations.append(
+                    {
+                        **snapshot.receipt(digest),
+                        **row.model_dump(),
+                        "published_at": None,
+                        "effective_at": None,
+                    }
+                )
+    return {
+        "vessel": vessel,
+        "voyage": voyage,
+        "since": lower,
+        "as_of": upper,
+        "observations": observations,
+    }
+
+
+def latest_lists(path: Path) -> dict:
+    """Prefer a complete list for each status, retaining partial cuts in the timeline."""
+    if not path.is_file():
+        return {"source_url": SOURCE_URL, "last_observed_at": None, "lists": []}
+    lists = {}
+    last_observed_at = None
+    for snapshot, digest in _snapshots(path):
+        receipt = snapshot.receipt(digest)
+        last_observed_at = receipt["observed_at"]
+        previous = lists.get(snapshot.status)
+        if (
+            previous is None
+            or not previous["all_reported_rows_captured"]
+            or receipt["all_reported_rows_captured"]
+        ):
+            lists[snapshot.status] = {
+                **receipt,
+                "rows": [row.model_dump() for row in snapshot.rows],
+            }
+    return {
+        "source_url": SOURCE_URL,
+        "last_observed_at": last_observed_at,
+        "lists": list(lists.values()),
+    }
+
+
+def _snapshots(path: Path, lower: str | None = None, upper: str | None = None):
     if not path.is_file():
         raise FileNotFoundError("No port-call archive found. Import a snapshot first.")
-    observations = []
     with closing(connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as db:
         snapshots = db.execute(
             """SELECT observed_at, payload_sha256, input_json FROM empornac_snapshots
@@ -151,23 +198,7 @@ def history(
             snapshot = Snapshot.model_validate_json(payload)
             if utc_text(snapshot.observed_at) != observed_at:
                 raise ValueError("Stored observation time differs from the archived snapshot")
-            for row in snapshot.rows:
-                if lookup_key(row.vessel) == vessel_key and lookup_key(row.voyage) == voyage_key:
-                    observations.append(
-                        {
-                            **snapshot.receipt(digest),
-                            **row.model_dump(),
-                            "published_at": None,
-                            "effective_at": None,
-                        }
-                    )
-    return {
-        "vessel": vessel,
-        "voyage": voyage,
-        "since": lower,
-        "as_of": upper,
-        "observations": observations,
-    }
+            yield snapshot, digest
 
 
 def lookup_key(value: str | None) -> str:

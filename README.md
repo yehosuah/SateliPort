@@ -1,8 +1,8 @@
-# Satélite Portuario
+# SateliPort
 
 Observatorio local de Puerto Quetzal, Santo Tomás de Castilla y Puerto Barrios. Inventaría adquisiciones Sentinel-1 y Sentinel-2, procesa recortes numéricos, conserva evidencia y permite revisar propuestas de buques y cambios físicos.
 
-SateliPort añade un [piloto de escalas en Santo Tomás](docs/port-call-pilot.md) para archivar estados publicados y consultar qué se observó antes de una hora de corte. El [workflow de Codex](docs/workflow-codex.md) documenta cómo se coordinan las mejoras del proyecto.
+La mesa de operaciones de Santo Tomás permite buscar escalas, investigar zarpes y registrar decisiones vinculadas a un corte de evidencia. El visor Sentinel se mantiene accesible en `/satelite`. [Preparar el archivo operativo](docs/port-call-pilot.md) · [Workflow de Codex](docs/workflow-codex.md)
 
 **Versión experimental.** El servicio procesa imágenes reales de ambos sensores, conserva revisiones y entrena pesos propios. Todavía no hay precisión local de detección ≥90% demostrada ni atributos o cambios físicos validados para estos puertos. Un conteo cero no confirma ausencia. [Estado y evidencia](docs/status.md).
 
@@ -31,15 +31,15 @@ El código y el [piloto portable v0.1.0](https://github.com/yehosuah/satelite-po
 Usa Python 3.11, Git y `uv`. La instalación base permite consultar y revisar; ML requiere los extras indicados abajo.
 
 ```sh
-git clone https://github.com/yehosuah/satelite-portuario.git
-cd satelite-portuario
+git clone https://github.com/yehosuah/SateliPort.git
+cd SateliPort
 uv sync --frozen --no-editable --python 3.11
 uv run --no-sync puertogt init
 uv run --no-sync puertogt import-scenes reports/pilot/inventory.json
 uv run --no-sync puertogt serve
 ```
 
-Abre [localhost:8000](http://127.0.0.1:8000/). La instalación base sirve el catálogo, la API y el visor; las imágenes y los pesos se obtienen con los comandos explícitos del [piloto](reports/pilot/inference.md) o mediante un bundle exportado. La importación del inventario solo incorpora metadatos.
+Abre [la mesa de operaciones](http://127.0.0.1:8000/) o el [visor satelital](http://127.0.0.1:8000/satelite). Las imágenes y los pesos se obtienen con los comandos explícitos del [piloto](reports/pilot/inference.md) o mediante un bundle exportado. La importación del inventario solo incorpora metadatos.
 
 Para procesamiento y entrenamiento:
 
