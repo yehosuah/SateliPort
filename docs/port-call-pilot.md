@@ -44,3 +44,44 @@ uv run --no-sync puertogt port-calls history \
 Los dos límites temporales son inclusivos y se aplican a la **hora de observación**. El archivo guarda los bytes del JSON de entrada y su SHA256 en `data/port-calls.sqlite`. La misma entrada se puede importar dos veces. Si otra entrada tiene la misma hora de observación en UTC, estado y ventana, el comando conserva la primera y devuelve un error. El recibo expresa qué fracción del listado declarado quedó capturada.
 
 El historial muestra las filas positivas observadas. Una lista incompleta, vacía o sin coincidencia deja indeterminado el estado del buque. Los cambios de hora, matrícula o tipo pueden requerir una revisión de identidad. `published_at` y `effective_at` se dejan nulos para esta fuente. El SHA256 acredita los bytes del corte local. La hora del evento y la autenticidad del contenido se verifican contra fuentes separadas.
+
+## Enlazar con el histórico
+
+Abre **Listado de viajes**, acota las fechas de atraque y conserva todas las filas reportadas en el ámbito de búsqueda. Incluye días anteriores al zarpe para cubrir escalas que empezaron antes. Guarda por separado el **Viaje Barco**, que es el valor contrastado con el tablero de estados, y el **Número de Viaje** local. Para el candidato, abre **Ver toques**. Si hay datos, conserva el número de toque, las fechas y los campos del indicador que correspondan a ese toque. Registra la hora del último corte empleado en el archivo histórico. [Tablero histórico de EMPORNAC](https://logistic.santotomasport.com.gt/ords/r/ws_tablero/tablero-principal-empornac119111118/home)
+
+```json
+{
+  "schema_version": "empornac-historical-v1",
+  "observed_at": "2026-12-04T18:35:00-06:00",
+  "start_date": "2026-12-01",
+  "end_date": "2026-12-04",
+  "reported_count": 1,
+  "trips": [
+    {
+      "vessel": "Buque Sintético",
+      "carrier_voyage": "01/26",
+      "port_voyage": "2026000001",
+      "berth_date": "2026-12-01",
+      "touches": [
+        {
+          "touch_number": "1",
+          "arrival_date": "2026-12-01",
+          "departure_date": "2026-12-02",
+          "indicator_entry_clock": "22:00",
+          "indicator_exit_clock": "16:00",
+          "reported_stay": "18:00"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Usa `touches: null` si está pendiente la consulta y `touches: []` si el reporte consultado no devolvió filas. El reporte conserva el conteo del listado acotado. Un listado con filas pendientes de captura deja la asociación sin resolver.
+
+```sh
+uv run --no-sync puertogt port-calls reconcile data/corte-historico.json \
+  --vessel "Buque Sintético" --voyage "01/26" > data/conciliacion.json
+```
+
+El comando enlaza cuando hay un viaje histórico único por buque y viaje de naviera, y un único toque con fecha de zarpe compatible con el día mostrado en un corte de zarpados ya archivado. El día debe ser inequívoco dentro de la ventana de ese corte, ya que el tablero omite mes y año. La permanencia conciliada exige que las fechas y las horas del indicador reproduzcan la duración publicada. El resultado conserva las horas que difieren entre las vistas y expresa sus diferencias en los relojes mostrados. La zona horaria efectiva y la latencia de publicación siguen indeterminadas.

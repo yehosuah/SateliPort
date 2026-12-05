@@ -123,3 +123,131 @@ def test_invalid_receipt_creates_no_archive(tmp_path, invalid):
     with pytest.raises(ValueError):
         run_port_calls(volume, "ingest", str(input_path))
     assert not volume.exists()
+
+
+@pytest.fixture
+def reconciliation_case(tmp_path):
+    archive = tmp_path / "data"
+    departure_file = write_snapshot(
+        tmp_path / "departed.json",
+        status="zarpado",
+        rows=[
+            {"vessel": "Buque Sintético", "voyage": "01/26", "reported_time_text": "Mié/02 15:45"}
+        ],
+    )
+    run_port_calls(archive, "ingest", str(departure_file))
+    report = {
+        "schema_version": "empornac-historical-v1",
+        "observed_at": "2026-12-04T18:35:00-06:00",
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-04",
+        "reported_count": 2,
+        "trips": [
+            {
+                "vessel": "Buque Sintético",
+                "carrier_voyage": "01/26",
+                "port_voyage": "2026000001",
+                "berth_date": "2026-12-01",
+                "touches": [
+                    {
+                        "touch_number": "1",
+                        "arrival_date": "2026-12-01",
+                        "departure_date": "2026-12-02",
+                        "indicator_entry_clock": "22:06",
+                        "indicator_exit_clock": "16:35",
+                        "reported_stay": "18:29",
+                    }
+                ],
+            },
+            {
+                "vessel": "Buque Sintético",
+                "carrier_voyage": "02/26",
+                "port_voyage": "2026000002",
+                "berth_date": "2026-12-04",
+            },
+        ],
+    }
+    return archive, tmp_path / "historical.json", report
+
+
+def run_reconciliation(case):
+    archive, report_file, report = case
+    report_file.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+    return run_port_calls(
+        archive, "reconcile", str(report_file), "--vessel", "buque sintético", "--voyage", "01/26"
+    )
+
+
+def test_reconcile_keeps_distinct_clocks_and_checks_stay(reconciliation_case):
+    result = run_reconciliation(reconciliation_case)
+    assert result["status"] == "linked"
+    assert result["candidate_port_voyages"] == ["2026000001"]
+    assert result["historical_trip"]["port_voyage"] == "2026000001"
+    comparison = result["board_clock_comparisons"][0]
+    assert comparison["board_time_text"] == "Mié/02 15:45"
+    assert comparison["indicator_exit_clock"] == "16:35"
+    assert comparison["displayed_clock_delta_minutes"] == -50
+    assert comparison["clock_basis"] == "as_displayed_timezone_unspecified"
+    assert result["stay"]["reconciled_minutes"] == 18 * 60 + 29
+
+
+def test_unreconciled_stay_does_not_override_the_published_value(reconciliation_case):
+    reconciliation_case[2]["trips"][0]["touches"][0]["reported_stay"] = "18:00"
+    result = run_reconciliation(reconciliation_case)
+    assert result["status"] == "linked"
+    assert result["stay"]["status"] == "unreconciled"
+    assert result["stay"]["reported_minutes"] == 18 * 60
+    assert result["stay"]["reconciled_minutes"] is None
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ("truncated", "historical_list_incomplete"),
+        ("same_name_only", "no_trip_match"),
+        ("two_candidates", "ambiguous_trip"),
+        ("unchecked_touch", "touch_not_checked"),
+        ("empty_touch_report", "touch_not_visible"),
+        ("mismatched_day", "departure_date_unmatched"),
+        ("same_day_touches", "ambiguous_touch"),
+        ("future_board_capture", "no_observed_departure"),
+    ],
+)
+def test_reconcile_exposes_unresolved_links(reconciliation_case, change, expected):
+    report = reconciliation_case[2]
+    first, second = report["trips"]
+    if change == "truncated":
+        report["reported_count"] += 1
+    elif change == "same_name_only":
+        first["carrier_voyage"] = "03/26"
+    elif change == "two_candidates":
+        second["carrier_voyage"] = "01/26"
+    elif change == "unchecked_touch":
+        first["touches"] = None
+    elif change == "empty_touch_report":
+        first["touches"] = []
+    elif change == "mismatched_day":
+        first["touches"][0]["departure_date"] = "2026-12-03"
+    elif change == "same_day_touches":
+        first["touches"].append({**first["touches"][0], "touch_number": "2"})
+    elif change == "future_board_capture":
+        report["observed_at"] = "2026-12-04T18:29:00-06:00"
+    result = run_reconciliation(reconciliation_case)
+    assert result["status"] == expected
+    assert "stay" not in result
+
+
+def test_board_window_with_two_possible_dates_is_ambiguous(reconciliation_case, tmp_path):
+    archive = tmp_path / "long-report-data"
+    departure_file = write_snapshot(
+        tmp_path / "ambiguous-board.json",
+        start_date="2026-09-02",
+        end_date="2026-12-04",
+        status="zarpado",
+        rows=[
+            {"vessel": "Buque Sintético", "voyage": "01/26", "reported_time_text": "Mié/02 15:45"}
+        ],
+    )
+    run_port_calls(archive, "ingest", str(departure_file))
+    result = run_reconciliation((archive, *reconciliation_case[1:]))
+    assert result["status"] == "departure_date_unmatched"

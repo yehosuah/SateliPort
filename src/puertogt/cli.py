@@ -213,6 +213,12 @@ def parser():
     port_history.add_argument("--voyage", required=True)
     port_history.add_argument("--since", type=timestamp)
     port_history.add_argument("--as-of", type=timestamp)
+    port_reconcile = port_commands.add_parser(
+        "reconcile", help="Compare observed departures with a captured historical report"
+    )
+    port_reconcile.add_argument("path", type=Path)
+    port_reconcile.add_argument("--vessel", required=True)
+    port_reconcile.add_argument("--voyage", required=True)
     resume = commands.add_parser(
         "resume", help="Resume a resource-paused job after correcting its limit"
     )
@@ -293,6 +299,10 @@ def execute(args):
         archive = args.data_dir / "port-calls.sqlite"
         if args.port_call_command == "ingest":
             return ingest(archive, args.path)
+        if args.port_call_command == "reconcile":
+            from puertogt.port_call_reconciliation import reconcile
+
+            return reconcile(archive, args.path, vessel=args.vessel, voyage=args.voyage)
         return history(
             archive, vessel=args.vessel, voyage=args.voyage, since=args.since, as_of=args.as_of
         )
