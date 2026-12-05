@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Recepción de importación · SateliPort</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/recepcion.css">
+  <script type="module" src="/recepcion.mjs"></script>
+</head>
+<body>
+  <header class="reception-header">
+    <a class="reception-brand" href="/">SateliPort</a>
+    <nav aria-label="Navegación principal">
+      <a id="return-to-call" href="/escalas">Escalas</a>
+      <a href="/recepcion.html" aria-current="page">Recepción</a>
+    </nav>
+  </header>
+  <main class="reception-main">
+    <header class="reception-intro">
+      <p>Santo Tomás de Castilla</p>
+      <h1>Recepción de importación</h1>
+    </header>
+    <div class="reception-picker">
+      <label for="voyage">Portacontenedores en el corte de zarpes
+        <select id="voyage" disabled><option value="">Selecciona buque y viaje</option></select>
+      </label>
+      <p id="board-cut" class="reception-muted"></p>
+    </div>
+    <p id="selection-message" class="reception-muted" role="status">Leyendo el archivo local de EMPORNAC…</p>
+    <div class="reception-grid" id="case" hidden>
+      <section class="reception-panel" aria-labelledby="ship-title">
+        <p class="reception-kicker">Escala del buque</p>
+        <h2 id="ship-title"></h2>
+        <p id="ship-meta" class="reception-muted"></p>
+        <div class="reception-metric">
+          <span>Permanencia en puerto</span>
+          <strong id="stay"></strong>
+          <p id="stay-detail"></p>
+        </div>
+        <dl class="reception-times" id="indicator-times" hidden>
+          <div><dt>Entrada según el indicador</dt><dd id="entry"></dd></div>
+          <div><dt>Salida según el indicador</dt><dd id="exit"></dd></div>
+        </dl>
+        <p id="board-time" class="reception-muted"></p>
+        <p id="clock-note" class="reception-note" hidden></p>
+      </section>
+      <section class="reception-panel" aria-labelledby="cargo-title">
+        <p class="reception-kicker">Contenedor de importación</p>
+        <h2 id="cargo-title">Retiro por verificar</h2>
+        <p class="reception-muted">La ficha contiene hitos del buque. Confirma los del contenedor antes de fijar la recepción o despachar el camión.</p>
+        <ul class="reception-checks">
+          <li><strong>Descarga y disponibilidad en terminal</strong><a href="https://logistic.santotomasport.com.gt/ords/r/ws_tablero/check-contenedor/importacion" target="_blank" rel="noreferrer">Consultar con contenedor o BL ↗</a></li>
+          <li>
+            <strong>Retenciones y levante</strong>
+            <a href="https://logistic.santotomasport.com.gt/apps/retenciones-liberaciones.jsp" target="_blank" rel="noreferrer">Consultar retenciones y liberaciones ↗</a>
+            <span class="reception-muted">Confirma el levante con tu agente aduanero.</span>
+          </li>
+          <li><strong>Liberación de naviera y retiro</strong><span class="reception-muted">Confirmar con la naviera y el transportista antes de reservar la recepción.</span></li>
+        </ul>
+        <button id="copy-note" class="secondary" type="button">Copiar nota de seguimiento</button>
+        <p id="copy-status" class="reception-muted" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

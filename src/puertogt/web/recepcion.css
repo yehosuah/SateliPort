@@ -1,0 +1,63 @@
+.reception-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 64px;
+  padding: 0 clamp(20px, 5vw, 72px);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.reception-header nav { display: flex; gap: 20px; }
+.reception-header [aria-current] { color: var(--ink); font-weight: 700; }
+.reception-brand { color: var(--ink); font-size: 18px; font-weight: 750; }
+.reception-main { max-width: 1100px; margin: 0 auto; padding: 40px 24px; }
+.reception-intro p, .reception-kicker { color: #14675f; font-weight: 650; }
+.reception-intro h1 { font-size: clamp(24px, 4vw, 36px); margin-top: 4px; }
+.reception-picker {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 24px 0 16px;
+}
+.reception-picker label { font-size: 13px; width: min(100%, 390px); }
+.reception-picker select { width: 100%; min-height: 42px; font-size: 14px; }
+.reception-muted { color: #516172; }
+.reception-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 16px;
+  align-items: start;
+}
+.reception-panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+  padding: 24px;
+}
+.reception-panel h2 { font-size: 23px; margin: 2px 0 5px; overflow-wrap: anywhere; }
+.reception-metric {
+  background: var(--teal-light);
+  border-radius: var(--radius);
+  margin: 18px 0 14px;
+  padding: 15px 16px;
+}
+.reception-metric strong { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+.reception-times { display: grid; gap: 10px; margin: 0 0 14px; }
+.reception-times div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.reception-times dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.reception-note { margin-top: 10px; padding-left: 10px; border-left: 3px solid #b18238; }
+.reception-checks { margin: 16px 0; padding-left: 20px; }
+.reception-checks li + li { margin-top: 10px; }
+.reception-checks li > :is(a, span) { display: block; }
+#copy-status:not(:empty) { margin-top: 8px; }
+
+@media (max-width: 680px) {
+  .reception-grid { grid-template-columns: minmax(0, 1fr); }
+  .reception-main { padding: 28px 16px; }
+  .reception-panel { padding: 18px; }
+}
