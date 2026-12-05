@@ -68,7 +68,7 @@
       "La identificación del buque, su atraque y los tiempos de la escala requieren corroboración. " +
       "Las propuestas del visor son experimentales.", "system-note");
     const link = element("a", "Abrir observación en el visor →");
-    link.href = "/?observation=" + encodeURIComponent(scene.observation_id) + "#workspace";
+    link.href = location.pathname + "?observation=" + encodeURIComponent(scene.observation_id) + "#workspace";
     details.append(metadata, interpretation, link);
     const card = element("div", "", "satellite-result");
     card.append(figure, details);
@@ -102,6 +102,13 @@
   });
 
   const saved = new URLSearchParams(location.search);
+  const vessel = saved.get("evidence_vessel");
+  const voyage = saved.get("evidence_voyage");
+  if (vessel && voyage) {
+    const back = element("a", "Volver a la escala · " + vessel + " · viaje " + voyage);
+    back.href = "/escalas?" + new URLSearchParams({ vista: "investigacion", buque: vessel, viaje: voyage });
+    form.before(back);
+  }
   if (saved.has("evidence_start") && saved.has("evidence_end")) {
     panel.open = true;
     for (const field of ["zone_id", "start", "end", "min_observable_fraction"]) {

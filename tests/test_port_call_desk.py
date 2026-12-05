@@ -93,14 +93,62 @@ def test_departure_detail_uses_the_selected_local_report(tmp_path):
             }
         )
     )
-    closure = (
+    result = (
         desk(tmp_path)
         .get("/v1/port-calls/trace", params={"vessel": "Buque sintético", "voyage": "V1"})
-        .json()["closure"]
+        .json()
     )
+    closure = result["closure"]
     assert closure["status"] == "linked"
     assert closure["stay"]["reconciled_minutes"] == 1109
     assert closure["board_clock_comparisons"][0]["displayed_clock_delta_minutes"] == -50
+    evidence = result["satellite_evidence"]
+    assert evidence["source_url"] == closure["historical_capture"]["source_url"]
+    assert [item["zone_id"] for item in evidence["windows"]] == ["stc_fondeo", "stc_muelles"]
+    assert {item["start"] for item in evidence["windows"]} == {"2026-12-01T06:00:00.000000Z"}
+    assert {item["end"] for item in evidence["windows"]} == {"2026-12-03T06:00:00.000000Z"}
+
+
+def test_public_advisory_opens_a_fiche_without_inventing_port_observations(tmp_path):
+    path = tmp_path / "port-call-satellite-advisories.json"
+    advisory = {
+        "vessel": "Buque de prueba", "voyage": "X2",
+        "source_url": "https://example.com/public-advisory",
+        "time_basis": "Horas declaradas por la naviera, interpretadas como hora de Guatemala.",
+        "arrived_at": "2026-12-01T20:00:00-06:00",
+        "berthed_at": "2026-12-02T04:30:15-06:00",
+        "departed_at": "2026-12-03T01:00:00-06:00",
+    }
+    path.write_text(json.dumps([advisory]))
+    client = desk(tmp_path)
+    result = client.get("/v1/port-calls").json()
+    assert result["lists"] == []
+    assert result["satellite_cases"] == [{"vessel": "Buque de prueba", "voyage": "X2"}]
+    params = {"vessel": " BUQUE de prueba ", "voyage": "x2"}
+    response = client.get("/v1/port-calls/trace", params=params)
+    assert response.status_code == 200
+    trace = response.json()
+    assert trace["observations"] == []
+    assert trace["closure"] is None
+    evidence = trace["satellite_evidence"]
+    assert evidence["source_url"] == advisory["source_url"]
+    assert evidence["time_basis"] == advisory["time_basis"]
+    waiting, berth = evidence["windows"]
+    assert (waiting["zone_id"], waiting["start"], waiting["end"]) == (
+        "stc_fondeo", "2026-12-02T02:00:00.000000Z", "2026-12-02T10:30:15.000000Z",
+    )
+    assert (berth["zone_id"], berth["start"], berth["end"]) == (
+        "stc_muelles", "2026-12-02T10:30:15.000000Z", "2026-12-03T07:00:00.000000Z",
+    )
+
+    make_snapshot(tmp_path)
+    path.write_text(json.dumps([advisory, advisory]))
+    assert client.get("/v1/port-calls").json()["satellite_cases"] == []
+    archived = client.get(
+        "/v1/port-calls/trace", params={"vessel": "Buque sintético", "voyage": "V1"}
+    ).json()
+    assert len(archived["observations"]) == 1
+    assert archived["satellite_advisories_unavailable"] is True
 
 
 def test_case_actions_are_local_idempotent_and_bound_to_evidence(tmp_path):
