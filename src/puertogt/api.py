@@ -593,12 +593,19 @@ def create_app(
 
     @app.get("/v1/port-calls")
     def port_call_lists():
+        from puertogt.port_call_reconciliation import attention
         from puertogt.port_calls import latest_lists
 
+        archive = store.data_dir / "port-calls.sqlite"
         try:
-            return latest_lists(store.data_dir / "port-calls.sqlite")
+            result = latest_lists(archive)
         except (ValueError, OSError, SQLiteError) as exc:
             raise HTTPException(503, "El archivo de escalas no está disponible") from exc
+        try:
+            result["attention"] = attention(archive, store.data_dir / "port-call-history.json")
+        except (ValueError, OSError, SQLiteError):
+            result["attention"] = None
+        return result
 
     def require_local_case_access(request: Request):
         loopback = {"127.0.0.1", "::1", "localhost"}

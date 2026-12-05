@@ -93,11 +93,18 @@ def test_departure_detail_uses_the_selected_local_report(tmp_path):
             }
         )
     )
-    closure = (
-        desk(tmp_path)
-        .get("/v1/port-calls/trace", params={"vessel": "Buque sintético", "voyage": "V1"})
-        .json()["closure"]
-    )
+    client = desk(tmp_path)
+    assert client.get("/v1/port-calls").json()["attention"] == [
+        {
+            "vessel": "Buque sintético",
+            "voyage": "V1",
+            "kind": "reported_clock_mismatch",
+            "minutes": 50,
+        },
+    ]
+    closure = client.get(
+        "/v1/port-calls/trace", params={"vessel": "Buque sintético", "voyage": "V1"}
+    ).json()["closure"]
     assert closure["status"] == "linked"
     assert closure["stay"]["reconciled_minutes"] == 1109
     assert closure["board_clock_comparisons"][0]["displayed_clock_delta_minutes"] == -50
