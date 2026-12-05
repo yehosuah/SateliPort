@@ -30,6 +30,7 @@ const $ = (id) => document.getElementById(id);
 const urlParams = new URLSearchParams(location.search);
 let mode = Object.keys(modes).find((name) => modes[name] === urlParams.get("vista")) || "operations";
 let sourceLists = [];
+let satelliteCases = [];
 let signals = [];
 let selected = null;
 let detailRequest = 0;
@@ -76,9 +77,19 @@ function updateURL() {
     next.searchParams.set("viaje", selected.voyage);
   }
   window.history.replaceState(null, "", next);
+  for (const link of $("detail-content").querySelectorAll("a[data-from-desk]")) {
+    const tool = new URL(link.href);
+    tool.searchParams.set("vista", modes[mode]);
+    link.href = tool;
+  }
+}
+
+function callParams(row) {
+  return new URLSearchParams({ buque: row.vessel, viaje: row.voyage, vista: modes[mode] });
 }
 
 function statusTag(row) {
+  if (row.advisory) return node("span", "Aviso de naviera", "state");
   return node("span", statuses[row.status] || "Sin corte disponible", "state state-" + row.status);
 }
 
@@ -92,24 +103,27 @@ function renderBoard() {
   const rows = displayRows();
   const operations = rows.filter((row) => row.status !== "zarpado");
   const departures = rows.filter((row) => row.status === "zarpado");
+  const departureKeys = new Set(departures.filter((row) => row.voyage).map(key));
+  const investigations = departures.concat(satelliteCases
+    .filter((row) => !departureKeys.has(key(row))).map((row) => ({ ...row, advisory: true })));
   const saved = Object.values(cases);
   $("operations-count").textContent = sourceLists.some((list) => list.status !== "zarpado")
     ? operations.length : "—";
-  $("departure-count").textContent = sourceLists.some((list) => list.status === "zarpado")
-    ? departures.length : "—";
+  $("departure-count").textContent = satelliteCases.length || sourceLists.some((list) => list.status === "zarpado")
+    ? investigations.length : "—";
   $("case-count").textContent = casesAvailable
     ? saved.filter((entry) => entry.state !== "revisado").length : "—";
   Object.keys(modes).forEach((name) => {
     $("view-" + name).setAttribute("aria-pressed", String(mode === name));
   });
-  const modeRows = mode === "operations" ? operations : mode === "investigation" ? departures :
+  const modeRows = mode === "operations" ? operations : mode === "investigation" ? investigations :
     saved.map((entry) => {
       const current = rows.filter((row) => row.voyage && key(row) === key(entry))
         .sort((left, right) => right.observedAt.localeCompare(left.observedAt))[0];
       return { ...current, ...entry };
     });
   $("board-title").textContent = {
-    operations: "Estados del puerto", investigation: "Zarpes publicados", cases: "Casos guardados",
+    operations: "Estados del puerto", investigation: "Zarpes y avisos de naviera", cases: "Casos guardados",
   }[mode];
 
   const chosen = $("status").value;
@@ -201,7 +215,7 @@ function renderAttention() {
   target.append(queue);
 }
 
-function renderClosure(closure, row, target) {
+function renderClosure(closure, target) {
   target.append(node("h3", "Detalle histórico de EMPORNAC"));
   if (closure?.status !== "linked") {
     target.append(node("p", closureMessages[closure?.status] ||
@@ -249,32 +263,57 @@ function renderClosure(closure, row, target) {
   link.target = "_blank";
   link.rel = "noreferrer";
   target.append(link);
-  if (closure.touch.arrival_date) {
-    // The satellite filter is in whole UTC days. Include the UTC overlap of the last local day.
-    const upper = new Date(closure.touch.departure_date + "T00:00:00Z");
-    upper.setUTCDate(upper.getUTCDate() + 2);
-    const scope = new URLSearchParams({
-      port_id: closure.port_id, start: closure.touch.arrival_date, end: upper.toISOString().slice(0, 10),
-      evidence_zone_id: "stc_muelles", evidence_start: closure.touch.arrival_date + "T00:00",
-      evidence_end: upper.toISOString().slice(0, 10) + "T00:00",
-      buque: row.vessel, viaje: row.voyage,
-    });
-    const satellite = node("a", "Buscar capturas satelitales del periodo →", "source evidence-link");
-    satellite.href = "/satelite?" + scope;
-    target.append(satellite);
+}
+
+function renderSatelliteEvidence(trace, row, target) {
+  const section = node("section", undefined, "case-panel");
+  section.append(node("h3", "Evidencia satelital"));
+  const evidence = trace.satellite_evidence;
+  if (!evidence) {
+    const message = trace.satellite_advisories_unavailable
+      ? "El archivo local de avisos no está disponible."
+      : "Falta un periodo respaldado por la fuente de la escala.";
+    section.append(node("p", message, "message"));
+  } else {
+    const source = node("a", evidence.source_label + " ↗", "source");
+    source.href = evidence.source_url;
+    source.target = "_blank";
+    source.rel = "noreferrer";
+    section.append(source, node("p", evidence.time_basis, "subtle"));
+    for (const window of evidence.windows) {
+      const start = new Date(window.start).toISOString();
+      const end = new Date(window.end).toISOString();
+      // The observation list uses whole UTC days. The evidence query keeps the exact bounds.
+      const endDay = new Date(end);
+      if (!end.endsWith("T00:00:00.000Z")) endDay.setUTCDate(endDay.getUTCDate() + 1);
+      const scope = callParams(row);
+      scope.set("port_id", "stc");
+      scope.set("start", start.slice(0, 10));
+      scope.set("end", endDay.toISOString().slice(0, 10));
+      scope.set("evidence_zone_id", window.zone_id);
+      scope.set("evidence_start", start.slice(0, -1));
+      scope.set("evidence_end", end.slice(0, -1));
+      const satellite = node("a", window.label + " →", "source evidence-link");
+      satellite.href = "/satelite?" + scope + "#satellite-evidence";
+      satellite.dataset.fromDesk = "";
+      section.append(satellite);
+    }
   }
+  target.append(section);
 }
 
 function renderTools(row, departed, target) {
-  const params = new URLSearchParams({ buque: row.vessel, viaje: row.voyage });
+  const params = callParams(row);
   const tools = node("nav", undefined, "case-tools");
   tools.setAttribute("aria-label", "Herramientas de la escala");
   const compare = node("a", "Comparar cortes");
   compare.href = "/comparar-escalas/?" + params;
+  compare.dataset.fromDesk = "";
   tools.append(compare);
   if (departed) {
     const receive = node("a", "Preparar recepción");
     receive.href = "/recepcion.html?" + params;
+    receive.dataset.fromDesk = "";
     tools.append(receive);
   }
   target.append(tools);
@@ -380,7 +419,8 @@ async function selectCall(row, scrollToDetail = false) {
     const departed = trace.observations.some((item) => item.status === "zarpado");
     renderTools(row, departed, target);
     renderHistory(trace.observations, target);
-    if (departed) renderClosure(trace.closure, row, target);
+    if (departed) renderClosure(trace.closure, target);
+    renderSatelliteEvidence(trace, row, target);
     const casePanel = node("div", undefined, "case-panel");
     casePanel.id = "case-actions";
     renderCase(row, trace.observations, casePanel);
@@ -400,6 +440,7 @@ async function reload() {
     if (request !== listRequest) return;
     if (caseResult) setCases(caseResult);
     sourceLists = result.lists;
+    satelliteCases = result.satellite_cases;
     signals = result.attention === undefined ? [] : result.attention;
     loadFailed = false;
     $("freshness").textContent = result.last_observed_at ?

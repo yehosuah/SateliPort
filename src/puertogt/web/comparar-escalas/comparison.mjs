@@ -84,7 +84,7 @@ function start() {
     $("vessel").value = linked.get("buque");
     $("voyage").value = linked.get("viaje");
     const selected = new URLSearchParams({
-      buque: linked.get("buque"), viaje: linked.get("viaje"), vista: "investigacion",
+      buque: linked.get("buque"), viaje: linked.get("viaje"), vista: linked.get("vista") || "investigacion",
     });
     const back = document.querySelector('nav a[href="/escalas"]');
     if (back) back.href = "/escalas?" + selected;

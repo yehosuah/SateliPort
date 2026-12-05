@@ -104,6 +104,15 @@
   });
 
   const saved = new URLSearchParams(location.search);
+  const vessel = saved.get("buque") || saved.get("evidence_vessel");
+  const voyage = saved.get("viaje") || saved.get("evidence_voyage");
+  if (vessel && voyage) {
+    const back = document.querySelector("#return-to-port-call");
+    const scope = new URLSearchParams({ vista: saved.get("vista") || "investigacion", buque: vessel, viaje: voyage });
+    back.href = "/escalas?" + scope;
+    back.textContent = "Volver a la escala";
+    panel.querySelector("summary").append(element("span", vessel + " · viaje " + voyage, "quiet"));
+  }
   if (saved.has("evidence_start") && saved.has("evidence_end")) {
     panel.open = true;
     for (const field of ["zone_id", "start", "end", "min_observable_fraction"]) {

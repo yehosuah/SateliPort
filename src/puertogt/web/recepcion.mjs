@@ -115,6 +115,7 @@ function init() {
   const params = new URLSearchParams(location.search);
   const linkedVessel = params.get("buque")?.trim();
   const linkedVoyage = params.get("viaje")?.trim();
+  const linkedView = params.get("vista");
   let request;
   let current;
 
@@ -164,8 +165,10 @@ function init() {
       element("clock-note").textContent = current.clockNote;
       element("clock-note").hidden = !current.clockNote;
       const callParams = new URLSearchParams({ buque: current.vessel, viaje: current.voyage });
+      const openedFromDesk = vessel === linkedVessel && voyage === linkedVoyage && linkedView;
+      if (openedFromDesk) callParams.set("vista", linkedView);
       history.replaceState(null, "", `${location.pathname}?${callParams}`);
-      callParams.set("vista", status === "zarpado" ? "investigacion" : "operacion");
+      if (!openedFromDesk) callParams.set("vista", status === "zarpado" ? "investigacion" : "operacion");
       returnLink.href = `/escalas?${callParams}`;
       message.hidden = true;
       panel.hidden = false;

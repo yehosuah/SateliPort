@@ -885,13 +885,6 @@ async function init() {
     for (const [id, name] of state.ports) { const option = node("option", name); option.value = id; $("port-filter").append(option); }
     const previous = savedState();
     const requested = new URLSearchParams(location.search);
-    if (requested.get("buque") && requested.get("viaje")) {
-      const back = new URLSearchParams({
-        buque: requested.get("buque"), viaje: requested.get("viaje"), vista: "investigacion",
-      });
-      $("return-to-port-call").href = "/escalas?" + back;
-      $("return-to-port-call").textContent = "Volver a la escala";
-    }
     const port = requested.get("port_id");
     const validScope = port && state.ports.has(port);
     $("port-filter").value = state.requestedObservation ? "" : (validScope ? port : previous.port || "");

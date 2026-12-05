@@ -46,8 +46,8 @@
     <form id="satellite-evidence-form" aria-label="Consultar evidencia satelital de Santo Tomás">
       <fieldset class="satellite-filters">
         <label>Zona<select name="zone_id"><option value="stc_fondeo">Fondeo</option><option value="stc_muelles">Muelles</option></select></label>
-        <label>Desde · UTC<input name="start" type="datetime-local" required></label>
-        <label>Hasta · exclusivo, UTC<input name="end" type="datetime-local" required></label>
+        <label>Desde · UTC<input name="start" type="datetime-local" step="0.001" required></label>
+        <label>Hasta · exclusivo, UTC<input name="end" type="datetime-local" step="0.001" required></label>
         <label>Área mínima<select name="min_observable_fraction"><option value="0.9">90 %</option><option value="0.5">50 %</option><option value="1">100 %</option></select></label>
         <button type="submit">Buscar evidencia</button>
       </fieldset>
