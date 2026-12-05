@@ -202,6 +202,23 @@ def parser():
         "history-report", help="Reconcile catalog, observations and all unprocessed acquisitions"
     )
     history.add_argument("destination", type=Path)
+    port_calls = commands.add_parser("port-calls", help="Archive published EMPORNAC port states")
+    port_commands = port_calls.add_subparsers(dest="port_call_command", required=True)
+    port_ingest = port_commands.add_parser("ingest", help="Archive a local snapshot JSON")
+    port_ingest.add_argument("path", type=Path)
+    port_history = port_commands.add_parser(
+        "history", help="Read observed states by vessel and voyage"
+    )
+    port_history.add_argument("--vessel", required=True)
+    port_history.add_argument("--voyage", required=True)
+    port_history.add_argument("--since", type=timestamp)
+    port_history.add_argument("--as-of", type=timestamp)
+    port_reconcile = port_commands.add_parser(
+        "reconcile", help="Compare observed departures with a captured historical report"
+    )
+    port_reconcile.add_argument("path", type=Path)
+    port_reconcile.add_argument("--vessel", required=True)
+    port_reconcile.add_argument("--voyage", required=True)
     resume = commands.add_parser(
         "resume", help="Resume a resource-paused job after correcting its limit"
     )
@@ -276,6 +293,19 @@ def execute(args):
     if args.command == "restore":
         restored = restore_bundle(args.bundle, args.destination)
         return {"restored": str(restored.data_dir), "doctor": doctor(restored)}
+    if args.command == "port-calls":
+        from puertogt.port_calls import history, ingest
+
+        archive = args.data_dir / "port-calls.sqlite"
+        if args.port_call_command == "ingest":
+            return ingest(archive, args.path)
+        if args.port_call_command == "reconcile":
+            from puertogt.port_call_reconciliation import reconcile
+
+            return reconcile(archive, args.path, vessel=args.vessel, voyage=args.voyage)
+        return history(
+            archive, vessel=args.vessel, voyage=args.voyage, since=args.since, as_of=args.as_of
+        )
     store = Store(args.data_dir / "catalog.sqlite", args.data_dir)
     if args.command == "init":
         return {"initialized": str(store.data_dir)}

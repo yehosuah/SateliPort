@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Escalas en Santo Tomás · SateliPort</title>
+  <link rel="stylesheet" href="/port-calls.css">
+  <script type="module" src="/port-calls.js"></script>
+</head>
+<body>
+  <a class="skip" href="#principal">Ir a las escalas</a>
+  <header class="top">
+    <a class="identity" href="/escalas">Sateli<span>Port</span></a>
+    <nav aria-label="Navegación principal">
+      <a href="/escalas" aria-current="page">Escalas</a>
+      <a href="/comparar-escalas/">Comparar escalas</a>
+      <a href="/satelite">Visor satelital</a>
+    </nav>
+  </header>
+  <main id="principal">
+    <header class="intro">
+      <div>
+        <h1>Escalas en Santo Tomás</h1>
+        <p>Estados publicados por EMPORNAC e historial de cada viaje.</p>
+      </div>
+      <div class="refresh">
+        <span id="freshness" role="status">Leyendo archivo…</span>
+        <button type="button" id="refresh">Volver a leer</button>
+      </div>
+    </header>
+    <section class="overview" aria-label="Resumen del archivo">
+      <button type="button" class="overview-card" id="view-operations" aria-pressed="true">
+        <span>Operación publicada</span><strong id="operations-count">—</strong><small>Programación y estados de atención</small>
+      </button>
+      <button type="button" class="overview-card" id="view-investigation" aria-pressed="false">
+        <span>Investigar escalas</span><strong id="departure-count">—</strong><small id="investigation-sources">Zarpes publicados y avisos de navieras</small>
+      </button>
+      <button type="button" class="overview-card" id="view-cases" aria-pressed="false">
+        <span>Casos en seguimiento</span><strong id="case-count">—</strong><small>Decisiones y pendientes del archivo local</small>
+      </button>
+    </section>
+    <div class="workspace">
+      <section class="panel board" aria-labelledby="board-title">
+        <div class="board-heading">
+          <h2 id="board-title">Último listado por estado</h2>
+          <span id="result-count" role="status"></span>
+        </div>
+        <div class="filters">
+          <label>Buscar buque o viaje
+            <input id="search" type="search" placeholder="Nombre o número de viaje" autocomplete="off">
+          </label>
+          <label>Estado publicado
+            <select id="status"><option value="">Todos</option></select>
+          </label>
+        </div>
+        <p class="board-note">Cada estado tiene su propio corte de consulta.</p>
+        <p id="board-message" class="message" role="status" hidden></p>
+        <div class="table-scroll">
+          <table id="calls" hidden>
+            <thead><tr><th scope="col">Buque / viaje</th><th scope="col">Estado</th><th scope="col">Hora mostrada</th></tr></thead>
+            <tbody id="call-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel detail" aria-labelledby="detail-title">
+        <div class="detail-head">
+          <div class="detail-title-row">
+            <h2 id="detail-title">Historial de escala</h2>
+            <a href="#case-actions" id="case-jump" hidden>Registrar decisión ↓</a>
+          </div>
+          <p id="detail-subtitle">Selecciona un buque para ver sus cortes y el detalle al zarpe.</p>
+        </div>
+        <div id="detail-content" aria-live="polite"></div>
+      </section>
+    </div>
+    <footer><a href="https://logistic.santotomasport.com.gt/ords/r/ws_tablero/situacion-puerto/home" target="_blank" rel="noreferrer">Situación de Puerto · EMPORNAC ↗</a><span>Horas de consulta en hora de Guatemala</span></footer>
+  </main>
+</body>
+</html>

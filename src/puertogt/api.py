@@ -11,6 +11,7 @@ import re
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
+from sqlite3 import Error as SQLiteError
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -20,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from puertogt import __version__
 from puertogt.contracts import as_utc
+from puertogt.port_case_log import Decision, DecisionConflict, list_cases, record
 from puertogt.review import ReviewConflict, add_detection, preview_reviewed_area, record_review
 from puertogt.store import Store, confined_path, sha256_file, utc_text
 
@@ -512,6 +514,25 @@ def create_app(
         report.pop("exceptions")
         return report
 
+    @app.get("/v1/satellite-evidence")
+    def satellite_evidence(
+        zone_id: Literal["stc_fondeo", "stc_muelles"],
+        start: datetime,
+        end: datetime,
+        min_observable_fraction: Annotated[float, Query(gt=0, le=1)] = 0.9,
+    ):
+        from puertogt.satellite_evidence import evidence_for_window
+
+        try:
+            start, end = as_utc(start), as_utc(end)
+            if start >= end:
+                raise ValueError("start must precede end")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return evidence_for_window(
+            store, zone_id=zone_id, start=start, end=end, minimum=min_observable_fraction,
+        )
+
     @app.get("/v1/coverage/passes")
     def pass_coverage(
         port_id: str | None = None,
@@ -589,8 +610,121 @@ def create_app(
             ).fetchall()
         return {"items": [decode_record(dict(r)) for r in rows]}
 
+    def port_call_advisories():
+        from puertogt.port_call_evidence import read_advisories
+
+        try:
+            return read_advisories(store.data_dir / "port-call-satellite-advisories.json")
+        except (ValueError, OSError):
+            return None
+
+    @app.get("/v1/port-calls")
+    def port_call_lists():
+        from puertogt.port_call_reconciliation import attention
+        from puertogt.port_calls import latest_lists
+
+        archive = store.data_dir / "port-calls.sqlite"
+        try:
+            result = latest_lists(archive)
+        except (ValueError, OSError, SQLiteError) as exc:
+            raise HTTPException(503, "El archivo de escalas no está disponible") from exc
+        try:
+            result["attention"] = attention(archive, store.data_dir / "port-call-history.json")
+        except (ValueError, OSError, SQLiteError):
+            result["attention"] = None
+        advisories = port_call_advisories()
+        result["satellite_cases"] = [
+            {"vessel": case.vessel, "voyage": case.voyage}
+            for case in (advisories or {}).values()
+        ]
+        result["satellite_advisories_unavailable"] = advisories is None
+        return result
+
+    def require_local_case_access(request: Request):
+        loopback = {"127.0.0.1", "::1", "localhost"}
+        if (
+            not request.client
+            or request.client.host not in loopback
+            or request.url.hostname not in loopback
+        ):
+            raise HTTPException(403, "Los casos están disponibles en el visor local")
+        if request.method == "POST" and request.headers.get("origin") != str(
+            request.base_url
+        ).rstrip("/"):
+            raise HTTPException(403, "Abre el visor local para registrar decisiones")
+
+    @app.get("/v1/port-calls/cases", dependencies=[Depends(require_local_case_access)])
+    def port_cases():
+        try:
+            return {"items": list_cases(store.data_dir / "port-case-decisions.sqlite")}
+        except (OSError, SQLiteError) as exc:
+            raise HTTPException(503, "La cola de casos no está disponible") from exc
+
+    @app.post("/v1/port-calls/cases", dependencies=[Depends(require_local_case_access)])
+    def record_port_case(decision: Decision):
+        try:
+            record(
+                store.data_dir / "port-case-decisions.sqlite",
+                store.data_dir / "port-calls.sqlite",
+                decision,
+            )
+        except DecisionConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, "El corte de evidencia no se pudo verificar") from exc
+        except (OSError, SQLiteError) as exc:
+            raise HTTPException(503, "No se pudo guardar la decisión") from exc
+        return port_cases()
+
+    @app.get("/v1/port-calls/trace")
+    def port_call_trace(
+        vessel: Annotated[str, Query(min_length=1, max_length=200)],
+        voyage: Annotated[str, Query(min_length=1, max_length=100)],
+    ):
+        from puertogt.port_call_evidence import satellite_windows
+        from puertogt.port_calls import history, lookup_key
+
+        if not vessel.strip() or not voyage.strip():
+            raise HTTPException(422, "Indica buque y viaje")
+        advisories = port_call_advisories()
+        advisory = (advisories or {}).get((lookup_key(vessel), lookup_key(voyage)))
+        archive = store.data_dir / "port-calls.sqlite"
+        try:
+            observed = history(archive, vessel=vessel, voyage=voyage)
+        except FileNotFoundError as exc:
+            if advisory is None:
+                raise HTTPException(404, "Todavía no hay cortes de escalas") from exc
+            observed = {
+                "vessel": vessel, "voyage": voyage, "since": None, "as_of": None, "observations": [],
+            }
+        except (ValueError, OSError, SQLiteError) as exc:
+            raise HTTPException(503, "El archivo de escalas no está disponible") from exc
+        observed["closure"] = None
+        if any(row["status"] == "zarpado" for row in observed["observations"]):
+            from puertogt.port_call_reconciliation import reconcile
+
+            report = store.data_dir / "port-call-history.json"
+            try:
+                observed["closure"] = reconcile(archive, report, vessel=vessel, voyage=voyage)
+            except FileNotFoundError:
+                pass
+            except (ValueError, OSError, SQLiteError):
+                observed["closure"] = {"status": "report_unavailable"}
+        observed["satellite_evidence"] = satellite_windows(advisory, observed["closure"])
+        observed["satellite_advisories_unavailable"] = advisories is None
+        return observed
+
     web = Path(__file__).parent / "web"
     if web.is_dir():
+        @app.get("/", include_in_schema=False)
+        @app.get("/escalas", include_in_schema=False)
+        def port_calls_page():
+            return FileResponse(web / "port-calls.html", media_type="text/html")
+
+        @app.get("/satelite", include_in_schema=False)
+        def satellite_page():
+            return FileResponse(web / "index.html", media_type="text/html")
+
         @app.get("/review-queue", include_in_schema=False)
         def review_queue_page():
             return FileResponse(web / "review-queue.html", media_type="text/html")
