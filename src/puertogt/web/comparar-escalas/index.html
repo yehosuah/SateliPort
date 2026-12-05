@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparar escalas · SateliPort</title>
+  <link rel="stylesheet" href="./comparison.css">
+  <script type="module" src="./comparison.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#principal">Ir a la comparación</a>
+  <header class="top">
+    <a class="brand" href="/">Sateli<span>Port</span></a>
+    <nav aria-label="Navegación principal">
+      <a href="/escalas">Escalas</a>
+      <a href="/comparar-escalas/" aria-current="page">Comparar escalas</a>
+    </nav>
+  </header>
+  <main id="principal">
+    <header class="intro">
+      <h1>Comparar una escala de Santo Tomás</h1>
+      <p>¿Cambió la hora que mostraba EMPORNAC para esta escala? Contrasta una lectura pública con el historial de lo observado hasta el mismo corte.</p>
+    </header>
+    <form id="comparison-form" class="card" aria-label="Consulta de escala">
+      <label for="archived-calls">Escalas en los últimos listados</label>
+      <select id="archived-calls"><option value="">Ingresar buque y viaje</option></select>
+      <div class="fields">
+        <label>Buque <input id="vessel" maxlength="200" required></label>
+        <label>Viaje de la naviera <input id="voyage" maxlength="100" required></label>
+        <label>Corte en hora de Guatemala
+          <input id="cutoff" type="datetime-local" step="1" aria-describedby="cutoff-help">
+        </label>
+        <button type="submit">Comparar</button>
+      </div>
+      <p id="cutoff-help" class="muted">Sin fecha se usa la hora de consulta.</p>
+    </form>
+    <p id="feedback" class="feedback" role="status" hidden></p>
+    <section id="result" aria-labelledby="result-title" hidden>
+      <header class="result-heading">
+        <h2 id="result-title"></h2>
+        <p id="result-cutoff" class="muted"></p>
+      </header>
+      <div class="comparison">
+        <section class="card" aria-labelledby="public-title">
+          <h3 id="public-title">Tablero público</h3>
+          <p class="muted">Última lectura archivada que incluía esta escala.</p>
+          <ul id="public-readings" class="readings"></ul>
+        </section>
+        <section class="card" aria-labelledby="history-title">
+          <h3 id="history-title">Historial en SateliPort</h3>
+          <p id="history-summary" class="muted"></p>
+          <ul id="history-readings" class="readings"></ul>
+        </section>
+      </div>
+      <aside class="finding" aria-labelledby="finding-title">
+        <h3 id="finding-title"></h3>
+        <p id="finding-detail"></p>
+      </aside>
+    </section>
+    <footer>
+      <a href="https://logistic.santotomasport.com.gt/ords/r/ws_tablero/situacion-puerto/home" target="_blank" rel="noreferrer">Abrir el tablero oficial de EMPORNAC ↗</a>
+      <p>La hora que muestra el puerto se conserva literalmente. Para decidir un retiro, confirma por separado la disponibilidad del contenedor y la cita.</p>
+    </footer>
+  </main>
+</body>
+</html>
