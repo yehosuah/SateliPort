@@ -53,7 +53,7 @@
 .reception-note { margin-top: 10px; padding-left: 10px; border-left: 3px solid #b18238; }
 .reception-checks { margin: 16px 0; padding-left: 20px; }
 .reception-checks li + li { margin-top: 10px; }
-.reception-checks li > :last-child { display: block; }
+.reception-checks li > :is(a, span) { display: block; }
 #copy-status:not(:empty) { margin-top: 8px; }
 
 @media (max-width: 680px) {
