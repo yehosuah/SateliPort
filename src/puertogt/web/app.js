@@ -872,6 +872,9 @@ document.addEventListener("keydown", (event) => {
 });
 
 async function init() {
+  const reception = node("a", "Recepción");
+  reception.href = "/recepcion.html";
+  $("connection").before(reception);
   try {
     const [, ports] = await Promise.all([api("/health"), api("/v1/ports")]);
     $("connection").textContent = "Servicio local conectado"; $("connection").classList.add("online");
