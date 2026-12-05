@@ -90,4 +90,26 @@ El comando enlaza cuando hay un viaje histórico único por buque y viaje de nav
 
 Sirve el volumen que contiene `port-calls.sqlite`. Para consultar el detalle al zarpe desde la mesa, conserva el reporte histórico verificado en ese volumen con el nombre `port-call-history.json`. La mesa abre en `/` y el visor de imágenes en `/satelite`.
 
-La cola de casos funciona en el servidor local. Cada decisión conserva la hora de registro y el hash de un corte del mismo buque y viaje en `port-case-decisions.sqlite`. Los estados del caso corresponden al trabajo del analista y se presentan junto al estado publicado por el puerto. El paso al visor satelital abre el periodo de la escala para buscar evidencia disponible. La lista principal prefiere el último corte completo de cada estado y el historial individual incluye también los cortes parciales archivados.
+La cola de casos funciona en el servidor local. Cada decisión conserva la hora de registro y el hash de un corte del mismo buque y viaje en `port-case-decisions.sqlite`. Los estados del caso corresponden al trabajo del analista y se presentan junto al estado publicado por el puerto. La lista principal prefiere el último corte completo de cada estado y el historial individual incluye también los cortes parciales archivados.
+
+## Abrir evidencia desde una escala
+
+En **Investigar escalas**, abre la ficha y elige **Fondeo** o **Muelles** en **Evidencia satelital**. El visor carga la ventana automáticamente. Si el histórico de EMPORNAC aporta fechas de arribo y zarpe, usa ambos días completos de Guatemala como límites de búsqueda. Los enlaces muestran la fuente de las fechas. Las horas de los eventos quedan por confirmar.
+
+Un aviso público de la naviera con los tres hitos permite preparar ventanas distintas para arribo a atraque y atraque a zarpe. Conserva los avisos transcritos y revisados en `data/port-call-satellite-advisories.json`, en el mismo volumen del visor. Indica el huso aplicado y su base, incluso cuando sea un supuesto. Cada buque y viaje aparece una sola vez en el archivo. El aviso se muestra en **Investigar escalas** y se mantiene separado del historial observado en EMPORNAC. Ejemplo sintético:
+
+```json
+[
+  {
+    "vessel": "Buque Sintético",
+    "voyage": "01/26",
+    "source_url": "https://example.com/aviso",
+    "time_basis": "Horas declaradas en el aviso, interpretadas como hora de Guatemala.",
+    "arrived_at": "2026-12-01T08:00:00-06:00",
+    "berthed_at": "2026-12-01T15:45:00-06:00",
+    "departed_at": "2026-12-02T16:00:00-06:00"
+  }
+]
+```
+
+La consulta es retrospectiva. Las ventanas delimitan qué imágenes buscar por hora de captura. Se mantienen separados el procesamiento, la observación visual y los hitos declarados por la fuente.

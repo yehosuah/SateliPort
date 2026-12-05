@@ -30,6 +30,7 @@ const $ = (id) => document.getElementById(id);
 const urlParams = new URLSearchParams(location.search);
 let mode = Object.keys(modes).find((name) => modes[name] === urlParams.get("vista")) || "operations";
 let sourceLists = [];
+let satelliteCases = [];
 let signals = [];
 let selected = null;
 let detailRequest = 0;
@@ -79,6 +80,7 @@ function updateURL() {
 }
 
 function statusTag(row) {
+  if (row.advisory) return node("span", "Aviso de naviera", "state");
   return node("span", statuses[row.status] || "Sin corte disponible", "state state-" + row.status);
 }
 
@@ -92,24 +94,27 @@ function renderBoard() {
   const rows = displayRows();
   const operations = rows.filter((row) => row.status !== "zarpado");
   const departures = rows.filter((row) => row.status === "zarpado");
+  const departureKeys = new Set(departures.filter((row) => row.voyage).map(key));
+  const investigations = departures.concat(satelliteCases
+    .filter((row) => !departureKeys.has(key(row))).map((row) => ({ ...row, advisory: true })));
   const saved = Object.values(cases);
   $("operations-count").textContent = sourceLists.some((list) => list.status !== "zarpado")
     ? operations.length : "—";
-  $("departure-count").textContent = sourceLists.some((list) => list.status === "zarpado")
-    ? departures.length : "—";
+  $("departure-count").textContent = satelliteCases.length || sourceLists.some((list) => list.status === "zarpado")
+    ? investigations.length : "—";
   $("case-count").textContent = casesAvailable
     ? saved.filter((entry) => entry.state !== "revisado").length : "—";
   Object.keys(modes).forEach((name) => {
     $("view-" + name).setAttribute("aria-pressed", String(mode === name));
   });
-  const modeRows = mode === "operations" ? operations : mode === "investigation" ? departures :
+  const modeRows = mode === "operations" ? operations : mode === "investigation" ? investigations :
     saved.map((entry) => {
       const current = rows.filter((row) => row.voyage && key(row) === key(entry))
         .sort((left, right) => right.observedAt.localeCompare(left.observedAt))[0];
       return { ...current, ...entry };
     });
   $("board-title").textContent = {
-    operations: "Estados del puerto", investigation: "Zarpes publicados", cases: "Casos guardados",
+    operations: "Estados del puerto", investigation: "Zarpes y avisos de naviera", cases: "Casos guardados",
   }[mode];
 
   const chosen = $("status").value;
@@ -249,17 +254,37 @@ function renderClosure(closure, target) {
   link.target = "_blank";
   link.rel = "noreferrer";
   target.append(link);
-  if (closure.touch.arrival_date) {
-    // The satellite filter is in whole UTC days. Include the UTC overlap of the last local day.
-    const upper = new Date(closure.touch.departure_date + "T00:00:00Z");
-    upper.setUTCDate(upper.getUTCDate() + 2);
-    const scope = new URLSearchParams({
-      port_id: closure.port_id, start: closure.touch.arrival_date, end: upper.toISOString().slice(0, 10),
-    });
-    const satellite = node("a", "Buscar capturas satelitales del periodo →", "source evidence-link");
-    satellite.href = "/satelite?" + scope;
-    target.append(satellite);
+}
+
+function renderSatelliteEvidence(trace, row, target) {
+  const section = node("section", undefined, "case-panel");
+  section.append(node("h3", "Evidencia satelital"));
+  const evidence = trace.satellite_evidence;
+  if (!evidence) {
+    const message = trace.satellite_advisories_unavailable
+      ? "El archivo local de avisos no está disponible."
+      : "Falta un periodo respaldado por la fuente de la escala.";
+    section.append(node("p", message, "message"));
+  } else {
+    const source = node("a", evidence.source_label + " ↗", "source");
+    source.href = evidence.source_url;
+    source.target = "_blank";
+    source.rel = "noreferrer";
+    section.append(source, node("p", evidence.time_basis, "subtle"));
+    for (const window of evidence.windows) {
+      const scope = new URLSearchParams({
+        evidence_zone_id: window.zone_id,
+        evidence_start: new Date(window.start).toISOString().slice(0, -1),
+        evidence_end: new Date(window.end).toISOString().slice(0, -1),
+        evidence_vessel: row.vessel,
+        evidence_voyage: row.voyage,
+      });
+      const satellite = node("a", window.label + " →", "source evidence-link");
+      satellite.href = "/satelite?" + scope + "#satellite-evidence";
+      section.append(satellite);
+    }
   }
+  target.append(section);
 }
 
 function renderCase(row, observations, panel) {
@@ -363,6 +388,7 @@ async function selectCall(row, scrollToDetail = false) {
     if (trace.observations.some((item) => item.status === "zarpado")) {
       renderClosure(trace.closure, target);
     }
+    renderSatelliteEvidence(trace, row, target);
     const casePanel = node("div", undefined, "case-panel");
     casePanel.id = "case-actions";
     renderCase(row, trace.observations, casePanel);
@@ -382,6 +408,7 @@ async function reload() {
     if (request !== listRequest) return;
     if (caseResult) setCases(caseResult);
     sourceLists = result.lists;
+    satelliteCases = result.satellite_cases;
     signals = result.attention === undefined ? [] : result.attention;
     loadFailed = false;
     $("freshness").textContent = result.last_observed_at ?

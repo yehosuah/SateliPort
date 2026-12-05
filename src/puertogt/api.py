@@ -514,6 +514,25 @@ def create_app(
         report.pop("exceptions")
         return report
 
+    @app.get("/v1/satellite-evidence")
+    def satellite_evidence(
+        zone_id: Literal["stc_fondeo", "stc_muelles"],
+        start: datetime,
+        end: datetime,
+        min_observable_fraction: Annotated[float, Query(gt=0, le=1)] = 0.9,
+    ):
+        from puertogt.satellite_evidence import evidence_for_window
+
+        try:
+            start, end = as_utc(start), as_utc(end)
+            if start >= end:
+                raise ValueError("start must precede end")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return evidence_for_window(
+            store, zone_id=zone_id, start=start, end=end, minimum=min_observable_fraction,
+        )
+
     @app.get("/v1/coverage/passes")
     def pass_coverage(
         port_id: str | None = None,
@@ -591,6 +610,14 @@ def create_app(
             ).fetchall()
         return {"items": [decode_record(dict(r)) for r in rows]}
 
+    def port_call_advisories():
+        from puertogt.port_call_evidence import read_advisories
+
+        try:
+            return read_advisories(store.data_dir / "port-call-satellite-advisories.json")
+        except (ValueError, OSError):
+            return None
+
     @app.get("/v1/port-calls")
     def port_call_lists():
         from puertogt.port_call_reconciliation import attention
@@ -605,6 +632,11 @@ def create_app(
             result["attention"] = attention(archive, store.data_dir / "port-call-history.json")
         except (ValueError, OSError, SQLiteError):
             result["attention"] = None
+        advisories = port_call_advisories()
+        result["satellite_cases"] = [
+            {"vessel": case.vessel, "voyage": case.voyage}
+            for case in (advisories or {}).values()
+        ]
         return result
 
     def require_local_case_access(request: Request):
@@ -648,15 +680,22 @@ def create_app(
         vessel: Annotated[str, Query(min_length=1, max_length=200)],
         voyage: Annotated[str, Query(min_length=1, max_length=100)],
     ):
-        from puertogt.port_calls import history
+        from puertogt.port_call_evidence import satellite_windows
+        from puertogt.port_calls import history, lookup_key
 
         if not vessel.strip() or not voyage.strip():
             raise HTTPException(422, "Indica buque y viaje")
+        advisories = port_call_advisories()
+        advisory = (advisories or {}).get((lookup_key(vessel), lookup_key(voyage)))
         archive = store.data_dir / "port-calls.sqlite"
         try:
             observed = history(archive, vessel=vessel, voyage=voyage)
         except FileNotFoundError as exc:
-            raise HTTPException(404, "Todavía no hay cortes de escalas") from exc
+            if advisory is None:
+                raise HTTPException(404, "Todavía no hay cortes de escalas") from exc
+            observed = {
+                "vessel": vessel, "voyage": voyage, "since": None, "as_of": None, "observations": [],
+            }
         except (ValueError, OSError, SQLiteError) as exc:
             raise HTTPException(503, "El archivo de escalas no está disponible") from exc
         observed["closure"] = None
@@ -670,6 +709,8 @@ def create_app(
                 pass
             except (ValueError, OSError, SQLiteError):
                 observed["closure"] = {"status": "report_unavailable"}
+        observed["satellite_evidence"] = satellite_windows(advisory, observed["closure"])
+        observed["satellite_advisories_unavailable"] = advisories is None
         return observed
 
     web = Path(__file__).parent / "web"
