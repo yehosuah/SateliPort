@@ -2,6 +2,8 @@
 
 Observatorio local de Puerto Quetzal, Santo Tomás de Castilla y Puerto Barrios. Inventaría adquisiciones Sentinel-1 y Sentinel-2, procesa recortes numéricos, conserva evidencia y permite revisar propuestas de buques y cambios físicos.
 
+SateliPort añade un [piloto de escalas en Santo Tomás](docs/port-call-pilot.md) para archivar estados publicados y consultar qué se observó antes de una hora de corte. El [workflow de Codex](docs/workflow-codex.md) documenta cómo se coordinan las mejoras del proyecto.
+
 **Versión experimental.** El servicio procesa imágenes reales de ambos sensores, conserva revisiones y entrena pesos propios. Todavía no hay precisión local de detección ≥90% demostrada ni atributos o cambios físicos validados para estos puertos. Un conteo cero no confirma ausencia. [Estado y evidencia](docs/status.md).
 
 <!-- BEGIN DYNAMIC_STATUS -->
