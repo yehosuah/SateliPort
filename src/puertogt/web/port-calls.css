@@ -88,6 +88,10 @@ h3 { font-size: 15px; margin: 14px 0 8px; }
 .clocks div { display: flex; justify-content: space-between; gap: 9px; }
 .clocks dd { font-weight: 650; }
 .notice { margin: 8px 0; padding: 9px 11px; border-left: 3px solid #a8690b; background: #fff6e4; color: #65440f; font-size: 13px; border-radius: 3px; }
+.attention-queue { display: grid; gap: 7px; margin-top: 4px; }
+.attention-item { display: grid; gap: 2px; padding: 9px 11px; text-align: left; background: #f7fafa; color: var(--ink); border: 1px solid var(--border); border-left: 3px solid #a8690b; border-radius: 6px; cursor: pointer; }
+.attention-item:hover { background: #edf6f4; }
+.attention-item span { color: var(--muted); font-size: 13px; }
 .message { padding: 7px 0 12px; color: var(--muted); }
 #board-message { padding: 18px 20px 21px; }
 .source { font-size: 13px; }

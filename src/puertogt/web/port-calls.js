@@ -31,6 +31,7 @@ const urlParams = new URLSearchParams(location.search);
 let mode = Object.keys(modes).find((name) => modes[name] === urlParams.get("vista")) || "operations";
 let sourceLists = [];
 let satelliteCases = [];
+let signals = [];
 let selected = null;
 let detailRequest = 0;
 let listRequest = 0;
@@ -174,6 +175,35 @@ function renderHistory(observations, target) {
     list.append(item);
   });
   target.append(list);
+}
+
+function renderAttention() {
+  const target = $("detail-content");
+  const unresolved = signals?.filter((signal) => cases[key(signal)]?.state !== "revisado");
+  target.replaceChildren();
+  if (!unresolved?.length) {
+    $("detail-title").textContent = "Historial de escala";
+    $("detail-subtitle").textContent = "Selecciona un buque para ver sus cortes y el detalle al zarpe.";
+    if (signals === null) target.append(node("p", "Por ahora no se pudieron leer los cotejos históricos.", "message"));
+    return;
+  }
+  $("detail-title").textContent = "Qué revisar";
+  $("detail-subtitle").textContent = "Hallazgos de las fuentes archivadas";
+  const queue = node("div", undefined, "attention-queue");
+  unresolved.forEach((signal) => {
+    const action = node("button", undefined, "attention-item");
+    action.type = "button";
+    const label = signal.kind === "reported_clock_mismatch" ?
+      "Horas publicadas con " + signal.minutes + " min de diferencia" : "El histórico aún no muestra un toque";
+    action.append(node("strong", signal.vessel), node("span", label));
+    action.addEventListener("click", () => {
+      mode = "investigation";
+      $("status").value = "";
+      selectCall(signal, true);
+    });
+    queue.append(action);
+  });
+  target.append(queue);
 }
 
 function renderClosure(closure, target) {
@@ -379,11 +409,13 @@ async function reload() {
     if (caseResult) setCases(caseResult);
     sourceLists = result.lists;
     satelliteCases = result.satellite_cases;
+    signals = result.attention === undefined ? [] : result.attention;
     loadFailed = false;
     $("freshness").textContent = result.last_observed_at ?
       "Última lectura " + dateTime(result.last_observed_at) : "Sin cortes archivados";
     renderBoard();
     if (selected) selectCall(selected);
+    else renderAttention();
   } catch (error) {
     if (request !== listRequest) return;
     loadFailed = true;

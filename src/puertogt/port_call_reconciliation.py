@@ -57,6 +57,14 @@ class HistoricalReport(CaptureWindow):
 def reconcile(archive: Path, evidence: Path, *, vessel: str, voyage: str) -> dict:
     payload = evidence.read_bytes()
     report = HistoricalReport.model_validate_json(payload)
+    return _reconcile_report(
+        archive, report, sha256(payload).hexdigest(), vessel=vessel, voyage=voyage
+    )
+
+
+def _reconcile_report(
+    archive: Path, report: HistoricalReport, digest: str, *, vessel: str, voyage: str
+) -> dict:
     observed = history(archive, vessel=vessel, voyage=voyage, as_of=report.observed_at)
     departures = [row for row in observed["observations"] if row["status"] == "zarpado"]
     candidates = [
@@ -76,7 +84,7 @@ def reconcile(archive: Path, evidence: Path, *, vessel: str, voyage: str) -> dic
             "end_date": report.end_date.isoformat(),
             "reported_count": report.reported_count,
             "captured_count": len(report.trips),
-            "payload_sha256": sha256(payload).hexdigest(),
+            "payload_sha256": digest,
         },
         "board_departure_count": len(departures),
         "candidate_port_voyages": [trip.port_voyage for trip in candidates],
@@ -108,6 +116,39 @@ def reconcile(archive: Path, evidence: Path, *, vessel: str, voyage: str) -> dic
         "board_clock_comparisons": comparisons,
         "stay": _reconcile_stay(touch),
     }
+
+
+def attention(archive: Path, evidence: Path) -> list[dict]:
+    """Find reviewable source discrepancies in trips whose details were checked."""
+    if not archive.is_file() or not evidence.is_file():
+        return []
+    payload = evidence.read_bytes()
+    report = HistoricalReport.model_validate_json(payload)
+    if len(report.trips) != report.reported_count:
+        return []
+    digest = sha256(payload).hexdigest()
+    signals = []
+    for trip in report.trips:
+        if trip.carrier_voyage is None or trip.touches is None:
+            continue
+        result = _reconcile_report(
+            archive,
+            report,
+            digest,
+            vessel=trip.vessel,
+            voyage=trip.carrier_voyage,
+        )
+        if result["status"] == "touch_not_visible":
+            signal = {"kind": "touch_not_visible"}
+        elif result["status"] == "linked":
+            delta = result["board_clock_comparisons"][-1]["displayed_clock_delta_minutes"]
+            if not delta:
+                continue
+            signal = {"kind": "reported_clock_mismatch", "minutes": abs(delta)}
+        else:
+            continue
+        signals.append({"vessel": trip.vessel, "voyage": trip.carrier_voyage, **signal})
+    return signals
 
 
 def _compare_departures(touch: HistoricalTouch, observations: list[dict]) -> list[dict]:
