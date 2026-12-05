@@ -1,6 +1,10 @@
 const consultationClock = new Intl.DateTimeFormat("es-GT", {
   dateStyle: "medium", timeStyle: "short", timeZone: "America/Guatemala",
 });
+const statuses = {
+  anunciado: "Anunciado", confirmado: "Confirmado", atracado: "Atracado",
+  fondeo_interno: "Fondeo interno", fondeo_externo: "Fondeo externo", zarpado: "Zarpado",
+};
 
 function duration(minutes) {
   if (!Number.isInteger(minutes) || minutes < 0) return "No disponible";
@@ -11,13 +15,16 @@ function dayAndClock(date, clock) {
   return date && clock ? `${date.split("-").reverse().join("/")} · ${clock}` : "No disponible";
 }
 
+function isContainerVessel(row) {
+  return ["PORTACONTENEDOR", "PORTACONTENEDORES"].includes(row.vessel_type?.trim().toUpperCase());
+}
+
 export function containerDepartures(board) {
   const list = board.lists.find((entry) => entry.status === "zarpado");
   if (!list) return { rows: [], observedAt: null };
   const choices = new Map();
   for (const row of list.rows) {
-    const type = row.vessel_type?.trim().toUpperCase();
-    if (row.voyage && ["PORTACONTENEDOR", "PORTACONTENEDORES"].includes(type)) {
+    if (row.voyage && isContainerVessel(row)) {
       choices.set(JSON.stringify([row.vessel, row.voyage]), row);
     }
   }
@@ -37,13 +44,15 @@ const pendingReasons = {
 
 export function interpretTrace(trace) {
   const departure = trace.observations.filter((row) => row.status === "zarpado").at(-1);
-  if (!departure) return null;
+  const observation = departure ?? trace.observations.at(-1);
+  if (!observation) return null;
   const closure = trace.closure;
-  const touch = closure?.status === "linked" ? closure.touch : null;
+  const touch = departure && closure?.status === "linked" ? closure.touch : null;
   const stay = touch ? closure.stay : null;
   const reconciled = stay?.status === "reconciled" && Number.isInteger(stay.reconciled_minutes)
     && stay.reconciled_minutes >= 0;
   let explanation = pendingReasons[closure?.status] || "Falta un detalle histórico enlazado.";
+  if (!departure) explanation = "El archivo todavía no contiene un zarpe para este viaje.";
   if (touch) {
     explanation = "Faltan extremos comparables o una duración publicada.";
     if (stay?.status === "unreconciled") {
@@ -65,7 +74,7 @@ export function interpretTrace(trace) {
     voyage: trace.voyage,
     portVoyage: touch ? closure.historical_trip.port_voyage : null,
     touchNumber: touch?.touch_number,
-    departure,
+    observation,
     entry: touch && dayAndClock(touch.arrival_date, touch.indicator_entry_clock),
     exit: touch && dayAndClock(touch.departure_date, touch.indicator_exit_clock),
     stay: reconciled ? duration(stay.reconciled_minutes) : null,
@@ -75,10 +84,10 @@ export function interpretTrace(trace) {
 }
 
 export function followUpNote(record) {
-  const boardTime = record.departure.reported_time_text || "sin hora mostrada";
+  const { status, reported_time_text: boardTime } = record.observation;
   const lines = [
     `Santo Tomás de Castilla · ${record.vessel} · viaje ${record.voyage}`,
-    `Zarpe publicado por EMPORNAC: ${boardTime}.`,
+    `Estado publicado por EMPORNAC: ${statuses[status]} · ${boardTime || "sin hora mostrada"}.`,
     `Permanencia en puerto: ${record.stay ?? "sin conciliar"}.`,
   ];
   if (record.clockNote) lines.push(record.clockNote);
@@ -102,6 +111,10 @@ function init() {
   const panel = element("case");
   const copyButton = element("copy-note");
   const copyStatus = element("copy-status");
+  const returnLink = element("return-to-call");
+  const params = new URLSearchParams(location.search);
+  const linkedVessel = params.get("buque")?.trim();
+  const linkedVoyage = params.get("viaje")?.trim();
   let request;
   let current;
 
@@ -110,8 +123,10 @@ function init() {
     current = null;
     panel.hidden = true;
     copyStatus.textContent = "";
+    returnLink.href = "/escalas";
     message.hidden = false;
     if (!picker.value) {
+      history.replaceState(null, "", location.pathname);
       message.textContent = "Selecciona un viaje para consultar su ficha.";
       return;
     }
@@ -125,23 +140,33 @@ function init() {
       if (pending.signal.aborted) return;
       current = interpretTrace(trace);
       if (!current) {
-        message.textContent = "El archivo no contiene un zarpe observado para este viaje.";
+        message.textContent = "El archivo no contiene cortes para este buque y viaje.";
+        return;
+      }
+      if (!trace.observations.some(isContainerVessel)) {
+        current = null;
+        message.textContent = "Los cortes no identifican el buque como portacontenedores.";
         return;
       }
       element("ship-title").textContent = current.vessel;
       const identity = [`Viaje de naviera ${current.voyage}`];
       if (current.portVoyage) identity.push(`Viaje del puerto ${current.portVoyage}`, `Toque ${current.touchNumber}`);
       element("ship-meta").textContent = identity.join(" · ");
-      element("stay").textContent = current.stay || "Por conciliar";
+      const { status, reported_time_text: boardTime, observed_at: observedAt } = current.observation;
+      element("stay").textContent = current.stay || (status === "zarpado" ? "Por conciliar" : "Sin zarpe observado");
       element("stay-detail").textContent = current.explanation;
       element("indicator-times").hidden = !current.entry;
       element("entry").textContent = current.entry;
       element("exit").textContent = current.exit;
-      const boardTime = current.departure.reported_time_text || "sin hora mostrada";
-      const observed = consultationClock.format(new Date(current.departure.observed_at));
-      element("board-time").textContent = `Zarpe en tablero ${boardTime} · consultado ${observed} (Guatemala)`;
+      const observed = consultationClock.format(new Date(observedAt));
+      element("board-time").textContent =
+        `${statuses[status]} en tablero · ${boardTime || "sin hora mostrada"} · consultado ${observed} (Guatemala)`;
       element("clock-note").textContent = current.clockNote;
       element("clock-note").hidden = !current.clockNote;
+      const callParams = new URLSearchParams({ buque: current.vessel, viaje: current.voyage });
+      history.replaceState(null, "", `${location.pathname}?${callParams}`);
+      callParams.set("vista", status === "zarpado" ? "investigacion" : "operacion");
+      returnLink.href = `/escalas?${callParams}`;
       message.hidden = true;
       panel.hidden = false;
     } catch {
@@ -177,10 +202,13 @@ function init() {
     message.textContent = rows.length
       ? "Selecciona un viaje para consultar su ficha."
       : "El corte local aún no contiene zarpes de portacontenedores con número de viaje.";
-    const params = new URLSearchParams(location.search);
-    const preselected = JSON.stringify([params.get("vessel"), params.get("voyage")]);
-    if ([...picker.options].some((option) => option.value === preselected)) {
-      picker.value = preselected;
+    if (linkedVessel && linkedVoyage) {
+      const value = JSON.stringify([linkedVessel, linkedVoyage]);
+      if (![...picker.options].some((option) => option.value === value)) {
+        picker.add(new Option(`${linkedVessel} · ${linkedVoyage}`, value));
+      }
+      picker.disabled = false;
+      picker.value = value;
       selectVoyage();
     }
   }).catch(() => {

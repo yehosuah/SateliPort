@@ -48,7 +48,7 @@ test("muestra la permanencia conciliada al cruzar medianoche y conserva ambos re
   assert.equal(result.entry, "10/10/2026 · 22:00");
   assert.equal(result.exit, "11/10/2026 · 12:00");
   assert.equal(result.portVoyage, "PUERTO-1");
-  assert.equal(result.departure.reported_time_text, "Dom/11 13:00");
+  assert.equal(result.observation.reported_time_text, "Dom/11 13:00");
   assert.match(result.clockNote, /difiere.*zona horaria/);
   assert.match(followUpNote(result), /14 h 00 min/);
   assert.match(followUpNote(result), /Retiro por verificar/);
@@ -67,10 +67,16 @@ test("un cálculo contradictorio o un vínculo ambiguo queda por conciliar", () 
   assert.match(ambiguous.explanation, /más de un toque/);
 });
 
-test("una escala sin zarpe y un detalle que falta tienen resultados distintos", () => {
-  assert.equal(interpretTrace({ observations: [{ status: "atracado" }] }), null);
+test("un caso sin zarpe conserva el estado publicado y mantiene la permanencia desconocida", () => {
+  const active = interpretTrace({
+    ...trace(null), observations: [{ ...departure, status: "atracado" }],
+  });
+  assert.equal(active.stay, null);
+  assert.match(active.explanation, /todavía no contiene un zarpe/);
+  assert.match(followUpNote(active), /Atracado/);
+  assert.equal(interpretTrace({ observations: [] }), null);
   const boardOnly = interpretTrace(trace(null));
   assert.equal(boardOnly.stay, null);
-  assert.equal(boardOnly.departure, departure);
+  assert.equal(boardOnly.observation, departure);
   assert.match(followUpNote(boardOnly), /comprobar descarga y disponibilidad/);
 });
