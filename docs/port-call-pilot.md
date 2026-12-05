@@ -85,3 +85,9 @@ uv run --no-sync puertogt port-calls reconcile data/corte-historico.json \
 ```
 
 El comando enlaza cuando hay un viaje histórico único por buque y viaje de naviera, y un único toque con fecha de zarpe compatible con el día mostrado en un corte de zarpados ya archivado. El día debe ser inequívoco dentro de la ventana de ese corte, ya que el tablero omite mes y año. La permanencia conciliada exige que las fechas y las horas del indicador reproduzcan la duración publicada. El resultado conserva las horas que difieren entre las vistas y expresa sus diferencias en los relojes mostrados. La zona horaria efectiva y la latencia de publicación siguen indeterminadas.
+
+## Mesa de operaciones
+
+Sirve el volumen que contiene `port-calls.sqlite`. Para consultar el detalle al zarpe desde la mesa, conserva el reporte histórico verificado en ese volumen con el nombre `port-call-history.json`. La mesa abre en `/` y el visor de imágenes en `/satelite`.
+
+La cola de casos funciona en el servidor local. Cada decisión conserva la hora de registro y el hash de un corte del mismo buque y viaje en `port-case-decisions.sqlite`. Los estados del caso corresponden al trabajo del analista y se presentan junto al estado publicado por el puerto. El paso al visor satelital abre el periodo de la escala para buscar evidencia disponible. La lista principal prefiere el último corte completo de cada estado y el historial individual incluye también los cortes parciales archivados.

@@ -884,8 +884,15 @@ async function init() {
     }
     for (const [id, name] of state.ports) { const option = node("option", name); option.value = id; $("port-filter").append(option); }
     const previous = savedState();
-    $("port-filter").value = state.requestedObservation ? "" : previous.port || ""; $("sensor-filter").value = state.requestedObservation ? "" : previous.sensor || "";
-    $("start-filter").value = state.requestedObservation ? "" : previous.start || ""; $("end-filter").value = state.requestedObservation ? "" : previous.end || "";
+    const requested = new URLSearchParams(location.search);
+    const port = requested.get("port_id");
+    const validScope = port && state.ports.has(port);
+    $("port-filter").value = state.requestedObservation ? "" : (validScope ? port : previous.port || "");
+    $("sensor-filter").value = state.requestedObservation || validScope ? "" : previous.sensor || "";
+    $("start-filter").value = state.requestedObservation ? "" :
+      (validScope ? requested.get("start") || "" : previous.start || "");
+    $("end-filter").value = state.requestedObservation ? "" :
+      (validScope ? requested.get("end") || "" : previous.end || "");
     await loadObservations();
     await loadSystemStatus();
   } catch (error) { $("connection").textContent = "Servicio no disponible"; notify(explain(error), true); }
